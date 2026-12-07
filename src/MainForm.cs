@@ -21,6 +21,7 @@ internal sealed class MainForm : Form
     private readonly TextBox passwordText = new TextBox();
     private readonly CheckBox showPasswordCheck = new CheckBox();
     private readonly CheckBox skipOpeningCheck = new CheckBox();
+    private readonly CheckBox useVisionCheck = new CheckBox();
     private readonly TextBox titleText = new TextBox();
     private readonly TextBox settingsPointText = new TextBox();
     private readonly TextBox loginAsPointText = new TextBox();
@@ -41,7 +42,7 @@ internal sealed class MainForm : Form
 
     public MainForm()
     {
-        Text = "PSS 自动登录器";
+        Text = "PSS 自动登录器 v" + Application.ProductVersion;
         Font = new Font("Microsoft YaHei UI", 9F);
         ClientSize = new Size(790, 690);
         MinimumSize = new Size(760, 720);
@@ -201,9 +202,13 @@ internal sealed class MainForm : Form
         skipOpeningCheck.AutoSize = true;
         skipOpeningCheck.Margin = new Padding(16, 15, 3, 3);
         actions.Controls.Add(skipOpeningCheck);
+        useVisionCheck.Text = "图像识别（失败时停止）";
+        useVisionCheck.AutoSize = true;
+        useVisionCheck.Margin = new Padding(16, 15, 3, 3);
+        actions.Controls.Add(useVisionCheck);
         root.Controls.Add(actions, 0, 3);
 
-        statusLabel.Text = "请先添加账号，并校准锤子图标、“登录为”和账号框三个位置。";
+        statusLabel.Text = "默认使用图像识别；也可关闭识别，使用手动校准坐标。";
         statusLabel.Dock = DockStyle.Fill;
         statusLabel.TextAlign = ContentAlignment.MiddleLeft;
         root.Controls.Add(statusLabel, 0, 4);
@@ -264,6 +269,7 @@ internal sealed class MainForm : Form
     private void LoadConfigIntoInterface()
     {
         titleText.Text = config.WindowTitle;
+        useVisionCheck.Checked = config.UseImageRecognition == true;
         UpdatePointText(settingsPointText, config.SettingsPoint);
         UpdatePointText(loginAsPointText, config.LoginAsPoint);
         UpdatePointText(accountPointText, config.AccountPoint);
@@ -382,6 +388,7 @@ internal sealed class MainForm : Form
     private void SaveConfigFromInterface()
     {
         config.WindowTitle = titleText.Text.Trim();
+        config.UseImageRecognition = useVisionCheck.Checked;
         Storage.SaveConfig(config);
     }
 
@@ -493,7 +500,8 @@ internal sealed class MainForm : Form
             return;
         }
         bool openLoginDialog = !skipOpeningCheck.Checked;
-        if (!config.AccountPoint.IsSet || (openLoginDialog && (!config.SettingsPoint.IsSet || !config.LoginAsPoint.IsSet)))
+        if (!useVisionCheck.Checked && (!config.AccountPoint.IsSet ||
+            (openLoginDialog && (!config.SettingsPoint.IsSet || !config.LoginAsPoint.IsSet))))
         {
             string calibrationMessage = openLoginDialog
                 ? "请先校准主界面锤子图标、设置页“登录为”和账号输入框的位置。"
@@ -572,6 +580,7 @@ internal sealed class MainForm : Form
         titleText.Enabled = !value;
         showPasswordCheck.Enabled = !value;
         skipOpeningCheck.Enabled = !value;
+        useVisionCheck.Enabled = !value;
         newButton.Enabled = !value;
         saveButton.Enabled = !value;
         deleteButton.Enabled = !value;

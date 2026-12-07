@@ -5,6 +5,7 @@
 /dist/
 PSSAutoLogin.exe
 PSSAutoLogin.pdb
+PSSAutoLogin.exe.config
 /*.dll
 *.user
 *.suo

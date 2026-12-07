@@ -1,21 +1,11 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
-using System.IO;
-using System.Runtime.InteropServices;
-using System.Runtime.Serialization;
-using System.Runtime.Serialization.Json;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
-using System.Windows.Forms;
 
 internal static class GameAutomation
 {
     private const ushort KeyTab = 0x09;
     private const ushort KeyEnter = 0x0D;
-    private const ushort KeyEscape = 0x1B;
 
     public static IntPtr FindGameWindow(string titlePart)
     {
@@ -53,42 +43,89 @@ internal static class GameAutomation
 
     public static void Run(Account account, ConfigData config, bool openLoginDialog, Action<string> report)
     {
+        IInputDriver input = new Win32InputDriver();
         IntPtr window = FindGameWindow(config.WindowTitle);
         if (window == IntPtr.Zero) throw new InvalidOperationException("找不到游戏窗口。");
         Activate(window);
-        CheckCancelled();
+        input.CheckCancelled();
         Thread.Sleep(400);
 
-        if (openLoginDialog)
+        using (GameVision vision = config.UseImageRecognition == true ? new GameVision() : null)
         {
-            report("正在打开游戏设置…");
-            ClickPoint(window, config.SettingsPoint);
-            Thread.Sleep(550);
-            CheckCancelled();
+            PointSetting accountPoint = config.AccountPoint;
+            if (openLoginDialog)
+            {
+                if (vision != null)
+                {
+                    report("正在识别主界面锤子图标…");
+                    VisionMatch hammer = vision.WaitForMatch(window, "hammer", config.MatchThreshold,
+                        Math.Min(2000, config.StepTimeoutMs), input.CheckCancelled);
+                    PointSetting settingsPoint = hammer.Found ? hammer.Point : config.SettingsPoint;
+                    if (settingsPoint == null || !settingsPoint.IsSet)
+                        throw VisionError(window, vision, "主界面锤子图标", hammer.Score);
+                    input.ClickPoint(window, settingsPoint);
 
-            report("正在打开账号登录窗口…");
-            ClickPoint(window, config.LoginAsPoint);
-            Thread.Sleep(650);
-            CheckCancelled();
+                    report("正在等待设置页出现…");
+                    PointSetting loginAsPoint = RequireMatch(window, vision, "login_as", "设置页“登录为”", config, input);
+                    report("正在打开账号登录窗口…");
+                    input.ClickPoint(window, loginAsPoint);
+                }
+                else
+                {
+                    report("正在打开游戏设置…");
+                    input.ClickPoint(window, config.SettingsPoint);
+                    Thread.Sleep(550);
+                    input.CheckCancelled();
+
+                    report("正在打开账号登录窗口…");
+                    input.ClickPoint(window, config.LoginAsPoint);
+                    Thread.Sleep(650);
+                    input.CheckCancelled();
+                }
+            }
+
+            if (vision != null)
+            {
+                report("正在等待账号登录框出现…");
+                accountPoint = RequireMatch(window, vision, "account", "账号输入框", config, input);
+            }
+
+            report("正在输入游戏账号…");
+            input.ClickPoint(window, accountPoint);
+            input.SendText(window, account.Username);
+            Thread.Sleep(200);
+            input.CheckCancelled();
+
+            report("正在切换到密码框…");
+            input.SendKey(KeyTab);
+            Thread.Sleep(300);
+            input.CheckCancelled();
+
+            report("正在输入游戏密码…");
+            input.SendText(window, account.Password);
+            input.CheckCancelled();
+
+            report("正在按回车登录…");
+            input.SendKey(KeyEnter);
         }
+    }
 
-        report("正在输入游戏账号…");
-        ClickPoint(window, config.AccountPoint);
-        SendTextDirect(window, account.Username);
-        Thread.Sleep(200);
-        CheckCancelled();
+    private static PointSetting RequireMatch(IntPtr window, GameVision vision, string templateName,
+        string displayName, ConfigData config, IInputDriver input)
+    {
+        VisionMatch match = vision.WaitForMatch(window, templateName, config.MatchThreshold,
+            config.StepTimeoutMs, input.CheckCancelled);
+        if (match.Found) return match.Point;
+        throw VisionError(window, vision, displayName, match.Score);
+    }
 
-        report("正在切换到密码框…");
-        SendKey(KeyTab);
-        Thread.Sleep(300);
-        CheckCancelled();
-
-        report("正在输入游戏密码…");
-        SendTextDirect(window, account.Password);
-        CheckCancelled();
-
-        report("正在按回车登录…");
-        SendKey(KeyEnter);
+    private static Exception VisionError(IntPtr window, GameVision vision, string displayName, double score)
+    {
+        string screenshot = vision.SaveMaskedScreenshot(window);
+        string message = "识别" + displayName + "超时（最高匹配 " + score.ToString("P0") +
+            "），已停止操作。可调整窗口后重试，或关闭图像识别使用手动坐标。";
+        if (!String.IsNullOrEmpty(screenshot)) message += " 脱敏截图：" + screenshot;
+        return new InvalidOperationException(message);
     }
 
     private static void Activate(IntPtr window)
@@ -97,56 +134,4 @@ internal static class GameAutomation
         NativeMethods.BringWindowToTop(window);
         NativeMethods.SetForegroundWindow(window);
     }
-
-    private static void ClickPoint(IntPtr window, PointSetting point)
-    {
-        CheckCancelled();
-        if (point == null || !point.IsSet) throw new InvalidOperationException("存在未校准的位置。");
-        NativeMethods.RECT client;
-        if (!NativeMethods.GetClientRect(window, out client)) throw new InvalidOperationException("无法读取游戏窗口大小。");
-        int width = client.Right - client.Left;
-        int height = client.Bottom - client.Top;
-        NativeMethods.POINT target = new NativeMethods.POINT
-        {
-            X = client.Left + (int)Math.Round(point.X * width),
-            Y = client.Top + (int)Math.Round(point.Y * height)
-        };
-        if (!NativeMethods.ClientToScreen(window, ref target)) throw new InvalidOperationException("坐标转换失败。");
-        NativeMethods.SetForegroundWindow(window);
-        NativeMethods.SetCursorPos(target.X, target.Y);
-        Thread.Sleep(100);
-        NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
-        Thread.Sleep(70);
-        NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
-        Thread.Sleep(320);
-    }
-
-    private static void SendKey(ushort key)
-    {
-        NativeMethods.INPUT[] inputs =
-        {
-            NativeMethods.KeyboardInput(key, '\0', 0),
-            NativeMethods.KeyboardInput(key, '\0', NativeMethods.KEYEVENTF_KEYUP)
-        };
-        uint sent = NativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(NativeMethods.INPUT)));
-        if (sent != inputs.Length) throw new InvalidOperationException("Windows 拒绝了键盘输入，请尝试以相同权限运行游戏和登录器。");
-    }
-
-    private static void SendTextDirect(IntPtr window, string text)
-    {
-        for (int i = 0; i < text.Length; i++)
-        {
-            CheckCancelled();
-            if (!NativeMethods.PostMessage(window, NativeMethods.WM_CHAR, (UIntPtr)text[i], IntPtr.Zero))
-                throw new InvalidOperationException("无法向游戏窗口发送字符，请尝试以相同权限运行游戏和登录器。");
-            if (i < text.Length - 1) Thread.Sleep(45);
-        }
-    }
-
-    private static void CheckCancelled()
-    {
-        if ((NativeMethods.GetAsyncKeyState(KeyEscape) & 0x8000) != 0)
-            throw new OperationCanceledException();
-    }
 }
-

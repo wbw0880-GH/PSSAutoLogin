@@ -1,0 +1,172 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Threading;
+using OpenCvSharp;
+
+internal sealed class VisionMatch
+{
+    public bool Found { get; set; }
+    public double Score { get; set; }
+    public PointSetting Point { get; set; }
+}
+
+internal sealed class GameVision : IDisposable
+{
+    private readonly Dictionary<string, Mat> templates = new Dictionary<string, Mat>(StringComparer.OrdinalIgnoreCase);
+    private readonly string templateDirectory;
+    private bool disposed;
+
+    public GameVision()
+    {
+        templateDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", "templates");
+    }
+
+    public VisionMatch WaitForMatch(IntPtr window, string templateName, double threshold, int timeoutMs, Action checkCancelled)
+    {
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        VisionMatch best = new VisionMatch { Score = 0 };
+        while (stopwatch.ElapsedMilliseconds < timeoutMs)
+        {
+            checkCancelled();
+            VisionMatch current = FindMatch(window, templateName, threshold);
+            if (current.Score > best.Score) best = current;
+            if (current.Found) return current;
+            Thread.Sleep(150);
+        }
+        return best;
+    }
+
+    public VisionMatch FindMatch(IntPtr window, string templateName, double threshold)
+    {
+        using (Mat screen = CaptureClient(window))
+        using (Mat grayScreen = new Mat())
+        {
+            Cv2.CvtColor(screen, grayScreen, ColorConversionCodes.BGR2GRAY);
+            return FindMatch(grayScreen, GetTemplate(templateName), threshold);
+        }
+    }
+
+    public string SaveMaskedScreenshot(IntPtr window)
+    {
+        try
+        {
+            using (Bitmap bitmap = CaptureBitmap(window))
+            {
+                using (Graphics graphics = Graphics.FromImage(bitmap))
+                {
+                    Rectangle masked = new Rectangle(
+                        (int)(bitmap.Width * 0.24), (int)(bitmap.Height * 0.30),
+                        (int)(bitmap.Width * 0.52), (int)(bitmap.Height * 0.46));
+                    graphics.FillRectangle(Brushes.Black, masked);
+                }
+                string directory = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PSSAutoLogin", "logs");
+                Directory.CreateDirectory(directory);
+                string path = Path.Combine(directory, "login-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png");
+                bitmap.Save(path, ImageFormat.Png);
+                return path;
+            }
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private VisionMatch FindMatch(Mat grayScreen, Mat template, double threshold)
+    {
+        VisionMatch best = new VisionMatch { Score = 0 };
+        double baseScale = grayScreen.Width / 1920.0;
+        double[] factors = { 0.85, 0.925, 1.0, 1.075, 1.15 };
+        foreach (double factor in factors)
+        {
+            double scale = baseScale * factor;
+            int width = Math.Max(8, (int)Math.Round(template.Width * scale));
+            int height = Math.Max(8, (int)Math.Round(template.Height * scale));
+            if (width >= grayScreen.Width || height >= grayScreen.Height) continue;
+            using (Mat resized = new Mat())
+            using (Mat grayTemplate = new Mat())
+            using (Mat result = new Mat())
+            {
+                Cv2.Resize(template, resized, new OpenCvSharp.Size(width, height), 0, 0, InterpolationFlags.Area);
+                Cv2.CvtColor(resized, grayTemplate, ColorConversionCodes.BGR2GRAY);
+                Cv2.MatchTemplate(grayScreen, grayTemplate, result, TemplateMatchModes.CCoeffNormed);
+                double minValue;
+                double maxValue;
+                OpenCvSharp.Point minLocation;
+                OpenCvSharp.Point maxLocation;
+                Cv2.MinMaxLoc(result, out minValue, out maxValue, out minLocation, out maxLocation);
+                if (maxValue <= best.Score) continue;
+                best.Score = maxValue;
+                best.Point = new PointSetting
+                {
+                    IsSet = true,
+                    X = (maxLocation.X + width / 2.0) / grayScreen.Width,
+                    Y = (maxLocation.Y + height / 2.0) / grayScreen.Height
+                };
+                best.Found = maxValue >= threshold;
+            }
+        }
+        return best;
+    }
+
+    private Mat GetTemplate(string templateName)
+    {
+        Mat template;
+        if (templates.TryGetValue(templateName, out template)) return template;
+        string path = Path.Combine(templateDirectory, templateName + ".png");
+        if (!File.Exists(path)) throw new FileNotFoundException("缺少识别模板：" + templateName + ".png", path);
+        template = Cv2.ImRead(path, ImreadModes.Color);
+        if (template.Empty()) throw new InvalidOperationException("无法读取识别模板：" + templateName + ".png");
+        templates.Add(templateName, template);
+        return template;
+    }
+
+    private static Mat CaptureClient(IntPtr window)
+    {
+        Bitmap bitmap = CaptureBitmap(window);
+        BitmapData data = bitmap.LockBits(
+            new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+        try
+        {
+            using (Mat view = Mat.FromPixelData(bitmap.Height, bitmap.Width, MatType.CV_8UC3, data.Scan0, data.Stride))
+            {
+                return view.Clone();
+            }
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
+            bitmap.Dispose();
+        }
+    }
+
+    private static Bitmap CaptureBitmap(IntPtr window)
+    {
+        NativeMethods.RECT client;
+        if (!NativeMethods.GetClientRect(window, out client)) throw new InvalidOperationException("无法读取游戏窗口大小。");
+        int width = client.Right - client.Left;
+        int height = client.Bottom - client.Top;
+        if (width <= 0 || height <= 0) throw new InvalidOperationException("游戏窗口当前不可见。");
+        NativeMethods.POINT origin = new NativeMethods.POINT { X = client.Left, Y = client.Top };
+        if (!NativeMethods.ClientToScreen(window, ref origin)) throw new InvalidOperationException("坐标转换失败。");
+        Bitmap bitmap = new Bitmap(width, height, PixelFormat.Format24bppRgb);
+        using (Graphics graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.CopyFromScreen(origin.X, origin.Y, 0, 0, new System.Drawing.Size(width, height), CopyPixelOperation.SourceCopy);
+        }
+        return bitmap;
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        foreach (Mat template in templates.Values) template.Dispose();
+        templates.Clear();
+        disposed = true;
+    }
+}

@@ -84,6 +84,9 @@ internal static class Storage
         if (config.SettingsPoint == null) config.SettingsPoint = new PointSetting();
         if (config.LoginAsPoint == null) config.LoginAsPoint = new PointSetting();
         if (config.AccountPoint == null) config.AccountPoint = new PointSetting();
+        if (!config.UseImageRecognition.HasValue) config.UseImageRecognition = true;
+        if (config.MatchThreshold < 0.5 || config.MatchThreshold > 0.99) config.MatchThreshold = 0.88;
+        if (config.StepTimeoutMs < 1000 || config.StepTimeoutMs > 30000) config.StepTimeoutMs = 5000;
         return config;
     }
 

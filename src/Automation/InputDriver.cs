@@ -1,0 +1,67 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+internal interface IInputDriver
+{
+    void ClickPoint(IntPtr window, PointSetting point);
+    void SendKey(ushort key);
+    void SendText(IntPtr window, string text);
+    void CheckCancelled();
+}
+
+internal sealed class Win32InputDriver : IInputDriver
+{
+    private const ushort KeyEscape = 0x1B;
+
+    public void ClickPoint(IntPtr window, PointSetting point)
+    {
+        CheckCancelled();
+        if (point == null || !point.IsSet) throw new InvalidOperationException("存在未校准的位置。");
+        NativeMethods.RECT client;
+        if (!NativeMethods.GetClientRect(window, out client)) throw new InvalidOperationException("无法读取游戏窗口大小。");
+        int width = client.Right - client.Left;
+        int height = client.Bottom - client.Top;
+        NativeMethods.POINT target = new NativeMethods.POINT
+        {
+            X = client.Left + (int)Math.Round(point.X * width),
+            Y = client.Top + (int)Math.Round(point.Y * height)
+        };
+        if (!NativeMethods.ClientToScreen(window, ref target)) throw new InvalidOperationException("坐标转换失败。");
+        NativeMethods.SetForegroundWindow(window);
+        NativeMethods.SetCursorPos(target.X, target.Y);
+        Thread.Sleep(100);
+        NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
+        Thread.Sleep(70);
+        NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
+        Thread.Sleep(320);
+    }
+
+    public void SendKey(ushort key)
+    {
+        NativeMethods.INPUT[] inputs =
+        {
+            NativeMethods.KeyboardInput(key, '\0', 0),
+            NativeMethods.KeyboardInput(key, '\0', NativeMethods.KEYEVENTF_KEYUP)
+        };
+        uint sent = NativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(NativeMethods.INPUT)));
+        if (sent != inputs.Length) throw new InvalidOperationException("Windows 拒绝了键盘输入，请尝试以相同权限运行游戏和登录器。");
+    }
+
+    public void SendText(IntPtr window, string text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            CheckCancelled();
+            if (!NativeMethods.PostMessage(window, NativeMethods.WM_CHAR, (UIntPtr)text[i], IntPtr.Zero))
+                throw new InvalidOperationException("无法向游戏窗口发送字符，请尝试以相同权限运行游戏和登录器。");
+            if (i < text.Length - 1) Thread.Sleep(45);
+        }
+    }
+
+    public void CheckCancelled()
+    {
+        if ((NativeMethods.GetAsyncKeyState(KeyEscape) & 0x8000) != 0)
+            throw new OperationCanceledException();
+    }
+}

@@ -1,0 +1,16 @@
+PSS Auto Login third-party notices
+
+OpenCvSharp4 and OpenCvSharp4 Windows Slim runtime 4.13.0.20261107
+Project: https://github.com/shimat/opencvsharp
+License: Apache License 2.0
+License file: licenses/OpenCvSharp-LICENSE.txt
+
+System.Memory 4.6.3
+System.Buffers 4.6.1
+System.Numerics.Vectors 4.6.1
+System.Runtime.CompilerServices.Unsafe 6.1.2
+Project: https://github.com/dotnet/maintenance-packages
+License: MIT
+License file: licenses/dotnet-LICENSE.txt
+
+Pinned package versions and download URLs are recorded in tools/restore-packages.ps1.
