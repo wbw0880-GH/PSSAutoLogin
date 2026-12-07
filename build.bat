@@ -7,7 +7,7 @@ if not exist "%CSC%" (
     pause
     exit /b 1
 )
-"%CSC%" /nologo /target:winexe /platform:anycpu /optimize+ /win32manifest:"%~dp0app.manifest" /out:"%~dp0PSSAutoLogin.exe" /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Security.dll /reference:System.Runtime.Serialization.dll "%~dp0PssAutoLogin.cs"
+"%CSC%" /nologo /target:winexe /platform:anycpu /optimize+ /win32manifest:"%~dp0app.manifest" /out:"%~dp0PSSAutoLogin.exe" /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Security.dll /reference:System.Runtime.Serialization.dll "%~dp0src\Program.cs" "%~dp0src\Models.cs" "%~dp0src\Storage.cs" "%~dp0src\MainForm.cs" "%~dp0src\Automation\GameAutomation.cs" "%~dp0src\Automation\NativeMethods.cs"
 if errorlevel 1 (
     echo Build failed.
     pause
