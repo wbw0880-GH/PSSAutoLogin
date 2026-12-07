@@ -44,8 +44,9 @@ internal sealed class MainForm : Form
     {
         Text = "PSS 自动登录器 v" + Application.ProductVersion;
         Font = new Font("Microsoft YaHei UI", 9F);
-        ClientSize = new Size(790, 690);
-        MinimumSize = new Size(760, 720);
+        BackColor = Color.FromArgb(245, 247, 250);
+        ClientSize = new Size(560, 560);
+        MinimumSize = new Size(550, 570);
         StartPosition = FormStartPosition.CenterScreen;
 
         try
@@ -68,65 +69,92 @@ internal sealed class MainForm : Form
     private void BuildInterface()
     {
         TableLayoutPanel root = CreateTable(1, 6);
-        root.Padding = new Padding(12);
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 230));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 220));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        root.Padding = new Padding(14);
+        root.BackColor = BackColor;
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
         Controls.Add(root);
 
+        TableLayoutPanel header = CreateTable(2, 1);
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 70));
         Label heading = new Label
         {
-            Text = "选择已保存的账号，一键操作 PSS 登录窗口",
+            Text = "PSS 自动登录",
             Dock = DockStyle.Fill,
-            Font = new Font(Font.FontFamily, 12F, FontStyle.Bold),
+            Font = new Font(Font.FontFamily, 15F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(16, 36, 64),
             TextAlign = ContentAlignment.MiddleLeft
         };
-        root.Controls.Add(heading, 0, 0);
+        Label version = new Label
+        {
+            Text = "v" + Application.ProductVersion,
+            Dock = DockStyle.Fill,
+            ForeColor = Color.FromArgb(102, 112, 133),
+            TextAlign = ContentAlignment.MiddleRight
+        };
+        header.Controls.Add(heading, 0, 0);
+        header.Controls.Add(version, 1, 0);
+        root.Controls.Add(header, 0, 0);
 
-        GroupBox accountGroup = new GroupBox { Text = "账号管理", Dock = DockStyle.Fill };
+        TabControl tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(14, 6) };
+        TabPage accountPage = new TabPage("账号");
+        TabPage settingsPage = new TabPage("登录设置");
+        foreach (TabPage page in new[] { accountPage, settingsPage })
+        {
+            page.BackColor = Color.White;
+            page.Padding = new Padding(10);
+        }
+        tabs.Controls.Add(accountPage);
+        tabs.Controls.Add(settingsPage);
+        root.Controls.Add(tabs, 0, 1);
+
         TableLayoutPanel accountLayout = CreateTable(2, 1);
-        accountLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220));
+        accountLayout.BackColor = Color.White;
+        accountLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 155));
         accountLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        accountGroup.Controls.Add(accountLayout);
-        root.Controls.Add(accountGroup, 0, 1);
-
+        accountPage.Controls.Add(accountLayout);
         accountList.Dock = DockStyle.Fill;
-        accountList.Margin = new Padding(9);
+        accountList.Margin = new Padding(0, 0, 10, 0);
+        accountList.IntegralHeight = false;
         accountLayout.Controls.Add(accountList, 0, 0);
 
-        TableLayoutPanel editor = CreateTable(4, 5);
-        editor.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
+        TableLayoutPanel editor = CreateTable(3, 5);
+        editor.BackColor = Color.White;
+        editor.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 66));
         editor.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        editor.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 82));
-        editor.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 82));
-        for (int i = 0; i < 4; i++) editor.RowStyles.Add(new RowStyle(SizeType.Absolute, 39));
+        editor.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88));
+        for (int i = 0; i < 3; i++) editor.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        editor.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
         editor.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         accountLayout.Controls.Add(editor, 1, 0);
 
-        nameText.Dock = DockStyle.Fill;
-        usernameText.Dock = DockStyle.Fill;
-        passwordText.Dock = DockStyle.Fill;
+        foreach (TextBox input in new[] { nameText, usernameText, passwordText })
+        {
+            input.Dock = DockStyle.Fill;
+            input.Margin = new Padding(3, 5, 3, 3);
+        }
         passwordText.UseSystemPasswordChar = true;
         showPasswordCheck.Text = "显示密码";
         showPasswordCheck.AutoSize = true;
         showPasswordCheck.Anchor = AnchorStyles.Left;
         editor.Controls.Add(MakeLabel("显示名称"), 0, 0);
         editor.Controls.Add(nameText, 1, 0);
-        editor.SetColumnSpan(nameText, 3);
+        editor.SetColumnSpan(nameText, 2);
         editor.Controls.Add(MakeLabel("游戏账号"), 0, 1);
         editor.Controls.Add(usernameText, 1, 1);
-        editor.SetColumnSpan(usernameText, 3);
+        editor.SetColumnSpan(usernameText, 2);
         editor.Controls.Add(MakeLabel("游戏密码"), 0, 2);
         editor.Controls.Add(passwordText, 1, 2);
         editor.Controls.Add(showPasswordCheck, 2, 2);
-        editor.SetColumnSpan(showPasswordCheck, 2);
 
-        newButton.Text = "新建账号";
-        saveButton.Text = "保存账号";
-        deleteButton.Text = "删除账号";
+        newButton.Text = "新建";
+        saveButton.Text = "保存";
+        deleteButton.Text = "删除";
         FlowLayoutPanel accountButtons = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -135,89 +163,108 @@ internal sealed class MainForm : Form
         };
         foreach (Button button in new[] { newButton, saveButton, deleteButton })
         {
-            button.AutoSize = true;
-            button.Margin = new Padding(3, 5, 3, 3);
+            StyleSecondaryButton(button);
+            button.Size = new Size(64, 30);
+            button.Margin = new Padding(0, 6, 6, 0);
             accountButtons.Controls.Add(button);
         }
-        editor.Controls.Add(accountButtons, 1, 3);
+        editor.Controls.Add(accountButtons, 0, 3);
         editor.SetColumnSpan(accountButtons, 3);
+        Label localOnly = new Label
+        {
+            Text = "凭据由 Windows DPAPI 加密，仅保存在本机。",
+            Dock = DockStyle.Fill,
+            ForeColor = Color.FromArgb(102, 112, 133),
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        editor.Controls.Add(localOnly, 0, 4);
+        editor.SetColumnSpan(localOnly, 3);
 
-        GroupBox configGroup = new GroupBox { Text = "游戏窗口与位置校准", Dock = DockStyle.Fill };
         TableLayoutPanel configLayout = CreateTable(3, 6);
-        configLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 122));
+        configLayout.BackColor = Color.White;
+        configLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
         configLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        configLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 126));
-        for (int i = 0; i < 5; i++) configLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 35));
+        configLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 94));
+        for (int i = 0; i < 5; i++) configLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         configLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        configGroup.Controls.Add(configLayout);
-        root.Controls.Add(configGroup, 0, 2);
+        settingsPage.Controls.Add(configLayout);
 
         titleText.Dock = DockStyle.Fill;
-        detectButton.Text = "测试查找窗口";
+        titleText.Margin = new Padding(3, 5, 3, 3);
+        detectButton.Text = "测试窗口";
         detectButton.Dock = DockStyle.Fill;
-        configLayout.Controls.Add(MakeLabel("窗口标题包含"), 0, 0);
+        detectButton.Margin = new Padding(6, 3, 0, 3);
+        StyleSecondaryButton(detectButton);
+        configLayout.Controls.Add(MakeLabel("窗口标题"), 0, 0);
         configLayout.Controls.Add(titleText, 1, 0);
         configLayout.Controls.Add(detectButton, 2, 0);
-        AddPointRow(configLayout, 1, "主界面锤子图标", settingsPointText, "settings");
-        AddPointRow(configLayout, 2, "设置页“登录为”", loginAsPointText, "loginAs");
+        AddPointRow(configLayout, 1, "锤子图标", settingsPointText, "settings");
+        AddPointRow(configLayout, 2, "“登录为”按钮", loginAsPointText, "loginAs");
         AddPointRow(configLayout, 3, "账号输入框", accountPointText, "account");
         TextBox tabHint = new TextBox
         {
             ReadOnly = true,
             Dock = DockStyle.Fill,
-            Text = "Tab 切换密码框，输入后按 Enter 登录"
+            BorderStyle = BorderStyle.None,
+            BackColor = Color.White,
+            ForeColor = Color.FromArgb(71, 84, 103),
+            Text = "Tab 输入密码 · Enter 登录"
         };
         Label noCalibration = new Label
         {
-            Text = "无需校准",
+            Text = "自动",
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleCenter,
-            ForeColor = Color.DimGray
+            ForeColor = Color.FromArgb(102, 112, 133)
         };
-        configLayout.Controls.Add(MakeLabel("密码与登录确认"), 0, 4);
+        configLayout.Controls.Add(MakeLabel("密码与确认"), 0, 4);
         configLayout.Controls.Add(tabHint, 1, 4);
         configLayout.Controls.Add(noCalibration, 2, 4);
         Label calibrationHelp = new Label
         {
-            Text = "点击“捕获位置”后，在 3 秒内将鼠标移到游戏内目标中心；无需点击。",
+            Text = "捕获后 3 秒内将鼠标悬停到目标中心，无需点击。",
             Dock = DockStyle.Fill,
-            ForeColor = Color.DimGray,
+            ForeColor = Color.FromArgb(102, 112, 133),
             TextAlign = ContentAlignment.MiddleLeft
         };
-        configLayout.Controls.Add(calibrationHelp, 1, 5);
-        configLayout.SetColumnSpan(calibrationHelp, 2);
+        configLayout.Controls.Add(calibrationHelp, 0, 5);
+        configLayout.SetColumnSpan(calibrationHelp, 3);
 
-        FlowLayoutPanel actions = new FlowLayoutPanel
+        FlowLayoutPanel options = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false
         };
-        loginButton.Text = "一键登录";
-        loginButton.Font = new Font(Font, FontStyle.Bold);
-        loginButton.Size = new Size(160, 38);
-        loginButton.Margin = new Padding(3, 8, 3, 3);
-        actions.Controls.Add(loginButton);
-        skipOpeningCheck.Text = "已打开登录框，跳过前两步";
+        skipOpeningCheck.Text = "已在登录框（跳过前两步）";
         skipOpeningCheck.AutoSize = true;
-        skipOpeningCheck.Margin = new Padding(16, 15, 3, 3);
-        actions.Controls.Add(skipOpeningCheck);
-        useVisionCheck.Text = "图像识别（失败时停止）";
+        skipOpeningCheck.Margin = new Padding(0, 7, 18, 0);
+        useVisionCheck.Text = "图像识别";
         useVisionCheck.AutoSize = true;
-        useVisionCheck.Margin = new Padding(16, 15, 3, 3);
-        actions.Controls.Add(useVisionCheck);
-        root.Controls.Add(actions, 0, 3);
+        useVisionCheck.Margin = new Padding(0, 7, 0, 0);
+        options.Controls.Add(skipOpeningCheck);
+        options.Controls.Add(useVisionCheck);
+        root.Controls.Add(options, 0, 2);
 
-        statusLabel.Text = "默认使用图像识别；也可关闭识别，使用手动校准坐标。";
+        loginButton.Text = "一键登录";
+        loginButton.Dock = DockStyle.Fill;
+        loginButton.Margin = new Padding(0, 4, 0, 4);
+        StylePrimaryButton(loginButton);
+        root.Controls.Add(loginButton, 0, 3);
+
+        statusLabel.Text = "选择账号后点击一键登录";
         statusLabel.Dock = DockStyle.Fill;
+        statusLabel.AutoEllipsis = true;
         statusLabel.TextAlign = ContentAlignment.MiddleLeft;
         root.Controls.Add(statusLabel, 0, 4);
 
         Label safetyHelp = new Label
         {
-            Text = "默认从 PSS 主界面开始；已在登录框时可勾选“跳过前两步”。操作期间按 Esc 可中止。\n账号和密码使用当前 Windows 用户的 DPAPI 加密，保存在本机 %LOCALAPPDATA%\\PSSAutoLogin。",
+            Text = "Esc 中止  ·  本地加密  ·  管理员权限运行",
             Dock = DockStyle.Fill,
-            ForeColor = Color.DimGray
+            Font = new Font(Font.FontFamily, 8F),
+            ForeColor = Color.FromArgb(102, 112, 133),
+            TextAlign = ContentAlignment.MiddleCenter
         };
         root.Controls.Add(safetyHelp, 0, 5);
         captureTimer.Interval = 1000;
@@ -229,6 +276,8 @@ internal sealed class MainForm : Form
         output.Dock = DockStyle.Fill;
         output.Text = "未校准";
         Button capture = new Button { Text = "捕获位置", Dock = DockStyle.Fill, Tag = target };
+        capture.Margin = new Padding(6, 3, 0, 3);
+        StyleSecondaryButton(capture);
         capture.Click += CaptureButtonClick;
         captureButtons.Add(capture);
         table.Controls.Add(MakeLabel(label), 0, row);
@@ -261,9 +310,36 @@ internal sealed class MainForm : Form
         };
     }
 
+    private static void StylePrimaryButton(Button button)
+    {
+        button.FlatStyle = FlatStyle.Flat;
+        button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(29, 78, 216);
+        button.BackColor = Color.FromArgb(37, 99, 235);
+        button.ForeColor = Color.White;
+        button.Font = new Font(button.Font, FontStyle.Bold);
+        button.Cursor = Cursors.Hand;
+    }
+
+    private static void StyleSecondaryButton(Button button)
+    {
+        button.FlatStyle = FlatStyle.Flat;
+        button.FlatAppearance.BorderColor = Color.FromArgb(208, 213, 221);
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(242, 244, 247);
+        button.BackColor = Color.White;
+        button.ForeColor = Color.FromArgb(52, 64, 84);
+        button.Cursor = Cursors.Hand;
+    }
+
     private static Label MakeLabel(string text)
     {
-        return new Label { Text = text, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+        return new Label
+        {
+            Text = text,
+            Dock = DockStyle.Fill,
+            ForeColor = Color.FromArgb(71, 84, 103),
+            TextAlign = ContentAlignment.MiddleLeft
+        };
     }
 
     private void LoadConfigIntoInterface()
