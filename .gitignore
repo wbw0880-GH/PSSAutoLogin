@@ -1,0 +1,10 @@
+/.vs/
+/bin/
+/obj/
+/packages/
+/dist/
+PSSAutoLogin.exe
+PSSAutoLogin.pdb
+/*.dll
+*.user
+*.suo
