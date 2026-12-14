@@ -42,10 +42,10 @@ internal sealed class GameVision : IDisposable
 
     public VisionMatch FindMatch(IntPtr window, string templateName, double threshold)
     {
-        using (Mat screen = CaptureClient(window))
+        using (Bitmap bitmap = CaptureBitmap(window))
         using (Mat grayScreen = new Mat())
         {
-            Cv2.CvtColor(screen, grayScreen, ColorConversionCodes.BGR2GRAY);
+            ConvertToGray(bitmap, grayScreen);
             return FindMatch(grayScreen, GetTemplate(templateName), threshold);
         }
     }
@@ -128,22 +128,20 @@ internal sealed class GameVision : IDisposable
         return template;
     }
 
-    private static Mat CaptureClient(IntPtr window)
+    private static void ConvertToGray(Bitmap bitmap, Mat grayScreen)
     {
-        Bitmap bitmap = CaptureBitmap(window);
         BitmapData data = bitmap.LockBits(
             new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
         try
         {
             using (Mat view = Mat.FromPixelData(bitmap.Height, bitmap.Width, MatType.CV_8UC3, data.Scan0, data.Stride))
             {
-                return view.Clone();
+                Cv2.CvtColor(view, grayScreen, ColorConversionCodes.BGR2GRAY);
             }
         }
         finally
         {
             bitmap.UnlockBits(data);
-            bitmap.Dispose();
         }
     }
 
@@ -157,11 +155,19 @@ internal sealed class GameVision : IDisposable
         NativeMethods.POINT origin = new NativeMethods.POINT { X = client.Left, Y = client.Top };
         if (!NativeMethods.ClientToScreen(window, ref origin)) throw new InvalidOperationException("坐标转换失败。");
         Bitmap bitmap = new Bitmap(width, height, PixelFormat.Format24bppRgb);
-        using (Graphics graphics = Graphics.FromImage(bitmap))
+        try
         {
-            graphics.CopyFromScreen(origin.X, origin.Y, 0, 0, new System.Drawing.Size(width, height), CopyPixelOperation.SourceCopy);
+            using (Graphics graphics = Graphics.FromImage(bitmap))
+            {
+                graphics.CopyFromScreen(origin.X, origin.Y, 0, 0, bitmap.Size, CopyPixelOperation.SourceCopy);
+            }
+            return bitmap;
         }
-        return bitmap;
+        catch
+        {
+            bitmap.Dispose();
+            throw;
+        }
     }
 
     public void Dispose()
