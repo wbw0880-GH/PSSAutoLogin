@@ -22,6 +22,7 @@ internal sealed class MainForm : Form
     private readonly CheckBox showPasswordCheck = new CheckBox();
     private readonly CheckBox skipOpeningCheck = new CheckBox();
     private readonly CheckBox useVisionCheck = new CheckBox();
+    private readonly CheckBox slowTypingCheck = new CheckBox();
     private readonly TextBox titleText = new TextBox();
     private readonly TextBox settingsPointText = new TextBox();
     private readonly TextBox loginAsPointText = new TextBox();
@@ -246,6 +247,10 @@ internal sealed class MainForm : Form
         useVisionCheck.Margin = new Padding(0, 7, 0, 0);
         options.Controls.Add(skipOpeningCheck);
         options.Controls.Add(useVisionCheck);
+        slowTypingCheck.Text = "兼容输入（45 ms）";
+        slowTypingCheck.AutoSize = true;
+        slowTypingCheck.Margin = new Padding(18, 7, 0, 0);
+        options.Controls.Add(slowTypingCheck);
         root.Controls.Add(options, 0, 2);
 
         loginButton.Text = "一键登录";
@@ -345,6 +350,7 @@ internal sealed class MainForm : Form
     {
         titleText.Text = config.WindowTitle;
         useVisionCheck.Checked = config.UseImageRecognition == true;
+        slowTypingCheck.Checked = config.UseSlowTyping;
         UpdatePointText(settingsPointText, config.SettingsPoint);
         UpdatePointText(loginAsPointText, config.LoginAsPoint);
         UpdatePointText(accountPointText, config.AccountPoint);
@@ -464,6 +470,7 @@ internal sealed class MainForm : Form
     {
         config.WindowTitle = titleText.Text.Trim();
         config.UseImageRecognition = useVisionCheck.Checked;
+        config.UseSlowTyping = slowTypingCheck.Checked;
         Storage.SaveConfig(config);
     }
 
@@ -660,6 +667,7 @@ internal sealed class MainForm : Form
         showPasswordCheck.Enabled = !value;
         skipOpeningCheck.Enabled = !value;
         useVisionCheck.Enabled = !value;
+        slowTypingCheck.Enabled = !value;
         newButton.Enabled = !value;
         saveButton.Enabled = !value;
         deleteButton.Enabled = !value;

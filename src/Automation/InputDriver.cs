@@ -16,10 +16,12 @@ internal sealed class Win32InputDriver : IInputDriver
 {
     private const ushort KeyEscape = 0x1B;
     private readonly IntPtr window;
+    private readonly int characterIntervalMs;
 
-    public Win32InputDriver(IntPtr window)
+    public Win32InputDriver(IntPtr window, bool useSlowTyping)
     {
         this.window = window;
+        characterIntervalMs = useSlowTyping ? 45 : 20;
     }
 
     public void Activate(bool useVision)
@@ -96,7 +98,7 @@ internal sealed class Win32InputDriver : IInputDriver
             CheckReady();
             if (!NativeMethods.PostMessage(window, NativeMethods.WM_CHAR, (UIntPtr)text[i], IntPtr.Zero))
                 throw new InvalidOperationException("无法向游戏窗口发送字符，请尝试以相同权限运行游戏和登录器。");
-            if (i < text.Length - 1) Thread.Sleep(45);
+            if (i < text.Length - 1) Thread.Sleep(characterIntervalMs);
         }
     }
 

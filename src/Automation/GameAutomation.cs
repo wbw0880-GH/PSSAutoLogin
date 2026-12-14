@@ -55,7 +55,7 @@ internal static class GameAutomation
         LoginTiming timing = new LoginTiming();
         IntPtr window = FindGameWindow(config.WindowTitle);
         if (window == IntPtr.Zero) throw new InvalidOperationException("找不到游戏窗口。");
-        IInputDriver input = new Win32InputDriver(window);
+        IInputDriver input = new Win32InputDriver(window, config.UseSlowTyping);
         input.Activate(config.UseImageRecognition == true);
         timing.ActivationMs = timer.ElapsedMilliseconds;
 
