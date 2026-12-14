@@ -32,6 +32,8 @@ internal sealed class MainForm : Form
     private readonly Button loginButton = new Button();
     private readonly Button detectButton = new Button();
     private readonly Label statusLabel = new Label();
+    private readonly Label footer = new Label();
+    private const string SafetyHelp = "Esc 中止  ·  本地加密  ·  管理员权限运行";
     private readonly List<Button> captureButtons = new List<Button>();
     private readonly System.Windows.Forms.Timer captureTimer = new System.Windows.Forms.Timer();
     private bool loading;
@@ -258,15 +260,12 @@ internal sealed class MainForm : Form
         statusLabel.TextAlign = ContentAlignment.MiddleLeft;
         root.Controls.Add(statusLabel, 0, 4);
 
-        Label safetyHelp = new Label
-        {
-            Text = "Esc 中止  ·  本地加密  ·  管理员权限运行",
-            Dock = DockStyle.Fill,
-            Font = new Font(Font.FontFamily, 8F),
-            ForeColor = Color.FromArgb(102, 112, 133),
-            TextAlign = ContentAlignment.MiddleCenter
-        };
-        root.Controls.Add(safetyHelp, 0, 5);
+        footer.Text = SafetyHelp;
+        footer.Dock = DockStyle.Fill;
+        footer.Font = new Font(Font.FontFamily, 8F);
+        footer.ForeColor = Color.FromArgb(102, 112, 133);
+        footer.TextAlign = ContentAlignment.MiddleCenter;
+        root.Controls.Add(footer, 0, 5);
         captureTimer.Interval = 1000;
     }
 
@@ -568,6 +567,7 @@ internal sealed class MainForm : Form
     private void StartLogin()
     {
         if (busy || captureTimer.Enabled) return;
+        footer.Text = SafetyHelp;
         Account account = SaveCurrentAccount();
         if (account == null) return;
         if (String.IsNullOrEmpty(account.Password))
@@ -615,14 +615,17 @@ internal sealed class MainForm : Form
         {
             try
             {
-                GameAutomation.Run(accountCopy, configCopy, openLoginDialog, delegate(string message)
+                LoginTiming timing = GameAutomation.Run(accountCopy, configCopy, openLoginDialog, delegate(string message)
                 {
                     BeginInvoke((Action)(delegate { SetStatus(message, Color.DarkBlue); }));
                 });
                 BeginInvoke((Action)(delegate
                 {
                     SetBusy(false);
-                    SetStatus("登录操作已发送，请在 PSS 中确认登录结果。", Color.DarkGreen);
+                    SetStatus(String.Format("登录操作已发送，用时 {0:F2} 秒。请在 PSS 中确认登录结果。",
+                        timing.TotalMs / 1000.0), Color.DarkGreen);
+                    footer.Text = String.Format("窗口激活 {0} ms  ·  界面定位 {1} ms  ·  输入与提交 {2} ms",
+                        timing.ActivationMs, timing.NavigationMs, timing.InputMs);
                 }));
             }
             catch (OperationCanceledException)

@@ -2,6 +2,14 @@ using System;
 using System.Diagnostics;
 using System.Threading;
 
+internal sealed class LoginTiming
+{
+    public long ActivationMs { get; set; }
+    public long NavigationMs { get; set; }
+    public long InputMs { get; set; }
+    public long TotalMs { get { return ActivationMs + NavigationMs + InputMs; } }
+}
+
 internal static class GameAutomation
 {
     private const ushort KeyTab = 0x09;
@@ -41,14 +49,17 @@ internal static class GameAutomation
         return found != IntPtr.Zero ? found : titleMatch;
     }
 
-    public static void Run(Account account, ConfigData config, bool openLoginDialog, Action<string> report)
+    public static LoginTiming Run(Account account, ConfigData config, bool openLoginDialog, Action<string> report)
     {
+        Stopwatch timer = Stopwatch.StartNew();
+        LoginTiming timing = new LoginTiming();
         IInputDriver input = new Win32InputDriver();
         IntPtr window = FindGameWindow(config.WindowTitle);
         if (window == IntPtr.Zero) throw new InvalidOperationException("找不到游戏窗口。");
         Activate(window);
         input.CheckCancelled();
         Thread.Sleep(400);
+        timing.ActivationMs = timer.ElapsedMilliseconds;
 
         using (GameVision vision = config.UseImageRecognition == true ? new GameVision() : null)
         {
@@ -90,6 +101,8 @@ internal static class GameAutomation
                 accountPoint = RequireMatch(window, vision, "account", "账号输入框", config, input);
             }
 
+            long inputStart = timer.ElapsedMilliseconds;
+            timing.NavigationMs = inputStart - timing.ActivationMs;
             report("正在输入游戏账号…");
             input.ClickPoint(window, accountPoint);
             input.SendText(window, account.Username);
@@ -107,6 +120,8 @@ internal static class GameAutomation
 
             report("正在按回车登录…");
             input.SendKey(KeyEnter);
+            timing.InputMs = timer.ElapsedMilliseconds - inputStart;
+            return timing;
         }
     }
 
