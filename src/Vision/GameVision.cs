@@ -81,7 +81,7 @@ internal sealed class GameVision : IDisposable
     {
         VisionMatch best = new VisionMatch { Score = 0 };
         double baseScale = grayScreen.Width / 1920.0;
-        double[] factors = { 0.85, 0.925, 1.0, 1.075, 1.15 };
+        double[] factors = { 1.0, 0.925, 1.075, 0.85, 1.15 };
         foreach (double factor in factors)
         {
             double scale = baseScale * factor;
@@ -109,6 +109,8 @@ internal sealed class GameVision : IDisposable
                     Y = (maxLocation.Y + height / 2.0) / grayScreen.Height
                 };
                 best.Found = maxValue >= threshold;
+                // Only skip the other scales for a near-exact match at the expected size.
+                if (factor == 1.0 && best.Found && maxValue >= 0.98) return best;
             }
         }
         return best;
