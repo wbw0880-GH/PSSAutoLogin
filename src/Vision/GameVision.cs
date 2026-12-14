@@ -29,24 +29,45 @@ internal sealed class GameVision : IDisposable
     {
         Stopwatch stopwatch = Stopwatch.StartNew();
         VisionMatch best = new VisionMatch { Score = 0 };
+        // Leave most of the original timeout for layouts outside the expected area.
+        int localBudgetMs = Math.Min(350, timeoutMs / 3);
         while (stopwatch.ElapsedMilliseconds < timeoutMs)
         {
             checkCancelled();
-            VisionMatch current = FindMatch(window, templateName, threshold);
+            bool local = stopwatch.ElapsedMilliseconds < localBudgetMs;
+            VisionMatch current = FindMatch(window, templateName, threshold, local);
             if (current.Score > best.Score) best = current;
             if (current.Found) return current;
-            Thread.Sleep(150);
+            long remaining = (local ? localBudgetMs : timeoutMs) - stopwatch.ElapsedMilliseconds;
+            if (remaining > 0) Thread.Sleep((int)Math.Min(local ? 40 : 150, remaining));
         }
         return best;
     }
 
-    public VisionMatch FindMatch(IntPtr window, string templateName, double threshold)
+    private static Rectangle SearchArea(string name, int width, int height)
     {
-        using (Bitmap bitmap = CaptureBitmap(window))
+        if (name == "hammer") return Rectangle.FromLTRB(width * 3 / 4, 0, width, height / 3);
+        if (name == "login_as") return Rectangle.FromLTRB(width / 5, height / 5, width * 4 / 5, height * 3 / 5);
+        if (name == "account") return Rectangle.FromLTRB(width / 4, height / 4, width * 3 / 4, height * 2 / 3);
+        return Rectangle.Empty;
+    }
+
+    public VisionMatch FindMatch(IntPtr window, string templateName, double threshold, bool local = false)
+    {
+        Rectangle client = GetClientBounds(window);
+        Rectangle area = local ? SearchArea(templateName, client.Width, client.Height) : Rectangle.Empty;
+        if (area.Width <= 0 || area.Height <= 0)
+            area = new Rectangle(0, 0, client.Width, client.Height);
+        else
+            threshold = Math.Max(0.95, threshold);
+
+        Rectangle capture = area;
+        capture.Offset(client.Location);
+        using (Bitmap bitmap = CaptureBitmap(capture))
         using (Mat grayScreen = new Mat())
         {
             ConvertToGray(bitmap, grayScreen);
-            return FindMatch(grayScreen, GetTemplate(templateName), threshold);
+            return FindMatch(grayScreen, GetTemplate(templateName), threshold, area, client);
         }
     }
 
@@ -54,7 +75,7 @@ internal sealed class GameVision : IDisposable
     {
         try
         {
-            using (Bitmap bitmap = CaptureBitmap(window))
+            using (Bitmap bitmap = CaptureBitmap(GetClientBounds(window)))
             {
                 using (Graphics graphics = Graphics.FromImage(bitmap))
                 {
@@ -77,10 +98,11 @@ internal sealed class GameVision : IDisposable
         }
     }
 
-    private VisionMatch FindMatch(Mat grayScreen, Mat template, double threshold)
+    private static VisionMatch FindMatch(Mat grayScreen, Mat template, double threshold, Rectangle area, Rectangle client)
     {
         VisionMatch best = new VisionMatch { Score = 0 };
-        double baseScale = grayScreen.Width / 1920.0;
+        // The crop changes the origin, but not the game's scale or mouse coordinate space.
+        double baseScale = client.Width / 1920.0;
         double[] factors = { 1.0, 0.925, 1.075, 0.85, 1.15 };
         foreach (double factor in factors)
         {
@@ -105,8 +127,8 @@ internal sealed class GameVision : IDisposable
                 best.Point = new PointSetting
                 {
                     IsSet = true,
-                    X = (maxLocation.X + width / 2.0) / grayScreen.Width,
-                    Y = (maxLocation.Y + height / 2.0) / grayScreen.Height
+                    X = (area.X + maxLocation.X + width / 2.0) / client.Width,
+                    Y = (area.Y + maxLocation.Y + height / 2.0) / client.Height
                 };
                 best.Found = maxValue >= threshold;
                 // Only skip the other scales for a near-exact match at the expected size.
@@ -145,7 +167,7 @@ internal sealed class GameVision : IDisposable
         }
     }
 
-    private static Bitmap CaptureBitmap(IntPtr window)
+    private static Rectangle GetClientBounds(IntPtr window)
     {
         NativeMethods.RECT client;
         if (!NativeMethods.GetClientRect(window, out client)) throw new InvalidOperationException("无法读取游戏窗口大小。");
@@ -154,12 +176,17 @@ internal sealed class GameVision : IDisposable
         if (width <= 0 || height <= 0) throw new InvalidOperationException("游戏窗口当前不可见。");
         NativeMethods.POINT origin = new NativeMethods.POINT { X = client.Left, Y = client.Top };
         if (!NativeMethods.ClientToScreen(window, ref origin)) throw new InvalidOperationException("坐标转换失败。");
-        Bitmap bitmap = new Bitmap(width, height, PixelFormat.Format24bppRgb);
+        return new Rectangle(origin.X, origin.Y, width, height);
+    }
+
+    private static Bitmap CaptureBitmap(Rectangle bounds)
+    {
+        Bitmap bitmap = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format24bppRgb);
         try
         {
             using (Graphics graphics = Graphics.FromImage(bitmap))
             {
-                graphics.CopyFromScreen(origin.X, origin.Y, 0, 0, bitmap.Size, CopyPixelOperation.SourceCopy);
+                graphics.CopyFromScreen(bounds.X, bounds.Y, 0, 0, bitmap.Size, CopyPixelOperation.SourceCopy);
             }
             return bitmap;
         }
