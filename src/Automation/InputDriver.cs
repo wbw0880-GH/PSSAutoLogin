@@ -6,7 +6,7 @@ using System.Threading;
 internal interface IInputDriver
 {
     void Activate(bool useVision);
-    void ClickPoint(PointSetting point);
+    void ClickPoint(PointSetting point, bool waitAfterClick);
     void SendKey(ushort key);
     void SendText(string text);
     void CheckReady();
@@ -54,7 +54,7 @@ internal sealed class Win32InputDriver : IInputDriver
         if (!IsReady()) throw new InvalidOperationException("游戏窗口已离开前台，已停止操作。");
     }
 
-    public void ClickPoint(PointSetting point)
+    public void ClickPoint(PointSetting point, bool waitAfterClick)
     {
         CheckReady();
         if (point == null || !point.IsSet) throw new InvalidOperationException("存在未校准的位置。");
@@ -74,7 +74,7 @@ internal sealed class Win32InputDriver : IInputDriver
         NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
         Thread.Sleep(70);
         NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
-        Thread.Sleep(320);
+        if (waitAfterClick) Thread.Sleep(320);
     }
 
     public void SendKey(ushort key)

@@ -73,22 +73,23 @@ internal static class GameAutomation
                     PointSetting settingsPoint = hammer.Found ? hammer.Point : config.SettingsPoint;
                     if (settingsPoint == null || !settingsPoint.IsSet)
                         throw VisionError(window, vision, "主界面锤子图标", hammer.Score);
-                    input.ClickPoint(settingsPoint);
+                    // The next template confirms the page transition after each navigation click.
+                    input.ClickPoint(settingsPoint, false);
 
                     report("正在等待设置页出现…");
                     PointSetting loginAsPoint = RequireMatch(window, vision, "login_as", "设置页“登录为”", config, input);
                     report("正在打开账号登录窗口…");
-                    input.ClickPoint(loginAsPoint);
+                    input.ClickPoint(loginAsPoint, false);
                 }
                 else
                 {
                     report("正在打开游戏设置…");
-                    input.ClickPoint(config.SettingsPoint);
+                    input.ClickPoint(config.SettingsPoint, true);
                     Thread.Sleep(550);
                     input.CheckReady();
 
                     report("正在打开账号登录窗口…");
-                    input.ClickPoint(config.LoginAsPoint);
+                    input.ClickPoint(config.LoginAsPoint, true);
                     Thread.Sleep(650);
                     input.CheckReady();
                 }
@@ -103,7 +104,7 @@ internal static class GameAutomation
             long inputStart = timer.ElapsedMilliseconds;
             timing.NavigationMs = inputStart - timing.ActivationMs;
             report("正在输入游戏账号…");
-            input.ClickPoint(accountPoint);
+            input.ClickPoint(accountPoint, true);
             input.SendText(account.Username);
             Thread.Sleep(200);
 
@@ -139,5 +140,4 @@ internal static class GameAutomation
         if (!String.IsNullOrEmpty(screenshot)) message += " 脱敏截图：" + screenshot;
         return new InvalidOperationException(message);
     }
-
 }
