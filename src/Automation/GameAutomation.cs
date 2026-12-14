@@ -53,12 +53,10 @@ internal static class GameAutomation
     {
         Stopwatch timer = Stopwatch.StartNew();
         LoginTiming timing = new LoginTiming();
-        IInputDriver input = new Win32InputDriver();
         IntPtr window = FindGameWindow(config.WindowTitle);
         if (window == IntPtr.Zero) throw new InvalidOperationException("找不到游戏窗口。");
-        Activate(window);
-        input.CheckCancelled();
-        Thread.Sleep(400);
+        IInputDriver input = new Win32InputDriver(window);
+        input.Activate(config.UseImageRecognition == true);
         timing.ActivationMs = timer.ElapsedMilliseconds;
 
         using (GameVision vision = config.UseImageRecognition == true ? new GameVision() : null)
@@ -70,28 +68,29 @@ internal static class GameAutomation
                 {
                     report("正在识别主界面锤子图标…");
                     VisionMatch hammer = vision.WaitForMatch(window, "hammer", config.MatchThreshold,
-                        Math.Min(2000, config.StepTimeoutMs), input.CheckCancelled);
+                        Math.Min(2000, config.StepTimeoutMs), input.CheckReady);
+                    input.CheckReady();
                     PointSetting settingsPoint = hammer.Found ? hammer.Point : config.SettingsPoint;
                     if (settingsPoint == null || !settingsPoint.IsSet)
                         throw VisionError(window, vision, "主界面锤子图标", hammer.Score);
-                    input.ClickPoint(window, settingsPoint);
+                    input.ClickPoint(settingsPoint);
 
                     report("正在等待设置页出现…");
                     PointSetting loginAsPoint = RequireMatch(window, vision, "login_as", "设置页“登录为”", config, input);
                     report("正在打开账号登录窗口…");
-                    input.ClickPoint(window, loginAsPoint);
+                    input.ClickPoint(loginAsPoint);
                 }
                 else
                 {
                     report("正在打开游戏设置…");
-                    input.ClickPoint(window, config.SettingsPoint);
+                    input.ClickPoint(config.SettingsPoint);
                     Thread.Sleep(550);
-                    input.CheckCancelled();
+                    input.CheckReady();
 
                     report("正在打开账号登录窗口…");
-                    input.ClickPoint(window, config.LoginAsPoint);
+                    input.ClickPoint(config.LoginAsPoint);
                     Thread.Sleep(650);
-                    input.CheckCancelled();
+                    input.CheckReady();
                 }
             }
 
@@ -104,19 +103,16 @@ internal static class GameAutomation
             long inputStart = timer.ElapsedMilliseconds;
             timing.NavigationMs = inputStart - timing.ActivationMs;
             report("正在输入游戏账号…");
-            input.ClickPoint(window, accountPoint);
-            input.SendText(window, account.Username);
+            input.ClickPoint(accountPoint);
+            input.SendText(account.Username);
             Thread.Sleep(200);
-            input.CheckCancelled();
 
             report("正在切换到密码框…");
             input.SendKey(KeyTab);
             Thread.Sleep(300);
-            input.CheckCancelled();
 
             report("正在输入游戏密码…");
-            input.SendText(window, account.Password);
-            input.CheckCancelled();
+            input.SendText(account.Password);
 
             report("正在按回车登录…");
             input.SendKey(KeyEnter);
@@ -129,7 +125,8 @@ internal static class GameAutomation
         string displayName, ConfigData config, IInputDriver input)
     {
         VisionMatch match = vision.WaitForMatch(window, templateName, config.MatchThreshold,
-            config.StepTimeoutMs, input.CheckCancelled);
+            config.StepTimeoutMs, input.CheckReady);
+        input.CheckReady();
         if (match.Found) return match.Point;
         throw VisionError(window, vision, displayName, match.Score);
     }
@@ -143,10 +140,4 @@ internal static class GameAutomation
         return new InvalidOperationException(message);
     }
 
-    private static void Activate(IntPtr window)
-    {
-        if (NativeMethods.IsIconic(window)) NativeMethods.ShowWindowAsync(window, 9);
-        NativeMethods.BringWindowToTop(window);
-        NativeMethods.SetForegroundWindow(window);
-    }
 }
