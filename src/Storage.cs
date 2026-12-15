@@ -7,7 +7,7 @@ using System.Text;
 
 internal static class Storage
 {
-    private const int AccountVersion = 2;
+    private const int AccountVersion = 3;
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("PSSAutoLogin.CurrentUser.v1");
     private static readonly string DataDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PSSAutoLogin");
@@ -44,7 +44,8 @@ internal static class Storage
 
     private static List<Account> DecodeAccounts(AccountFile file)
     {
-        if (file == null || file.Accounts == null || (file.Version != 0 && file.Version != AccountVersion))
+        if (file == null || file.Accounts == null ||
+            (file.Version != 0 && file.Version != 2 && file.Version != AccountVersion))
             throw new InvalidDataException();
         List<Account> result = new List<Account>();
         HashSet<string> ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -53,6 +54,7 @@ internal static class Storage
             if (record == null || String.IsNullOrWhiteSpace(record.Id) || !ids.Add(record.Id))
                 throw new InvalidDataException();
             if (file.Version == 0 && record.NameCipher != null) throw new InvalidDataException();
+            if (file.Version < 3 && record.DetailsCipher != null) throw new InvalidDataException();
             string name = file.Version == 0 ? record.Name : Unprotect(record.NameCipher);
             string username = Unprotect(record.UsernameCipher);
             if (String.IsNullOrWhiteSpace(name) || String.IsNullOrWhiteSpace(username)) throw new InvalidDataException();
@@ -61,10 +63,23 @@ internal static class Storage
                 Id = record.Id,
                 Name = name,
                 Username = username,
-                Password = Unprotect(record.PasswordCipher)
+                Password = Unprotect(record.PasswordCipher),
+                Details = file.Version < 3 ? new AccountDetails() : DecodeDetails(record.DetailsCipher)
             });
         }
         return result;
+    }
+
+    private static AccountDetails DecodeDetails(string cipher)
+    {
+        byte[] clear = ProtectedData.Unprotect(Convert.FromBase64String(cipher), Entropy, DataProtectionScope.CurrentUser);
+        try
+        {
+            AccountDetails details = Deserialize<AccountDetails>(clear);
+            if (details == null || details.Group == null || details.Note == null) throw new InvalidDataException();
+            return details;
+        }
+        finally { Array.Clear(clear, 0, clear.Length); }
     }
 
     private static byte[] EncodeAccounts(List<Account> accounts)
@@ -79,7 +94,8 @@ internal static class Storage
                 Name = "账号 " + (file.Accounts.Count + 1),
                 NameCipher = Protect(account.Name),
                 UsernameCipher = Protect(account.Username),
-                PasswordCipher = Protect(account.Password)
+                PasswordCipher = Protect(account.Password),
+                DetailsCipher = ProtectBytes(Serialize(account.Details))
             });
         }
         return Serialize(file);
@@ -90,9 +106,7 @@ internal static class Storage
         if (left.Count != right.Count) return false;
         for (int i = 0; i < left.Count; i++)
         {
-            Account a = left[i], b = right[i];
-            if (a.Id != b.Id || a.Name != b.Name || a.Username != b.Username || a.Password != b.Password)
-                return false;
+            if (!left[i].HasSameContent(right[i])) return false;
         }
         return true;
     }
@@ -116,7 +130,7 @@ internal static class Storage
                 AccountFile file = Deserialize<AccountFile>(previous);
                 List<Account> oldAccounts = DecodeAccounts(file);
                 // Logins without edits must not rotate the last useful backup.
-                if (file.Version == AccountVersion && SameAccounts(oldAccounts, accounts)) return;
+                if (file.Version != 0 && SameAccounts(oldAccounts, accounts)) return;
                 // Legacy files may contain plaintext display names, even email addresses.
                 if (file.Version == 0) migratedBackup = EncodeAccounts(oldAccounts);
             }
@@ -166,7 +180,11 @@ internal static class Storage
 
     private static string Protect(string value)
     {
-        byte[] clear = Encoding.UTF8.GetBytes(value ?? String.Empty);
+        return ProtectBytes(Encoding.UTF8.GetBytes(value ?? String.Empty));
+    }
+
+    private static string ProtectBytes(byte[] clear)
+    {
         try
         {
             byte[] encrypted = ProtectedData.Protect(clear, Entropy, DataProtectionScope.CurrentUser);

@@ -21,15 +21,36 @@ internal enum LoginStart
 
 internal sealed class Account
 {
+    public Account()
+    {
+        Details = new AccountDetails();
+    }
+
     public string Id { get; set; }
     public string Name { get; set; }
     public string Username { get; set; }
     public string Password { get; set; }
+    public AccountDetails Details { get; set; }
+
+    public bool HasSameContent(Account other)
+    {
+        return other != null && Id == other.Id && Name == other.Name && Username == other.Username
+            && Password == other.Password && Details.Group == other.Details.Group
+            && Details.Note == other.Details.Note && Details.Favorite == other.Details.Favorite;
+    }
 
     public override string ToString()
     {
         return Name;
     }
+}
+
+[DataContract]
+internal sealed class AccountDetails
+{
+    [DataMember(IsRequired = true)] public string Group = String.Empty;
+    [DataMember(IsRequired = true)] public string Note = String.Empty;
+    [DataMember(IsRequired = true)] public bool Favorite { get; set; }
 }
 
 [DataContract]
@@ -40,6 +61,7 @@ internal sealed class AccountRecord
     [DataMember] public string NameCipher { get; set; }
     [DataMember] public string UsernameCipher { get; set; }
     [DataMember] public string PasswordCipher { get; set; }
+    [DataMember] public string DetailsCipher { get; set; }
 }
 
 [DataContract]

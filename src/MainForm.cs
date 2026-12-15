@@ -491,7 +491,8 @@ internal sealed class MainForm : Form
             Id = selected == null ? Guid.NewGuid().ToString("N") : selected.Id,
             Name = name,
             Username = username,
-            Password = passwordText.Text
+            Password = passwordText.Text,
+            Details = selected == null ? new AccountDetails() : selected.Details
         };
         List<Account> updated = new List<Account>(accounts);
         if (selected == null) updated.Add(account);
