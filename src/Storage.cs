@@ -1,15 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Drawing;
 using System.IO;
-using System.Runtime.InteropServices;
-using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
 using System.Text;
-using System.Threading;
-using System.Windows.Forms;
 
 internal static class Storage
 {
@@ -19,25 +13,30 @@ internal static class Storage
     private static readonly string AccountPath = Path.Combine(DataDirectory, "accounts.dat");
     private static readonly string ConfigPath = Path.Combine(DataDirectory, "settings.json");
     private static bool accountsLoaded;
+    private static string accountRevision;
 
     public static List<Account> LoadAccounts()
     {
         accountsLoaded = false;
-        List<Account> result;
-        try
-        {
-            result = DecodeAccounts(Deserialize<AccountFile>(AccountPath));
-        }
-        catch (FileNotFoundException)
-        {
-            result = new List<Account>();
-        }
-        catch (DirectoryNotFoundException)
-        {
-            result = new List<Account>();
-        }
+        byte[] data = ReadAccountData();
+        List<Account> result = data == null ? new List<Account>() : DecodeAccounts(Deserialize<AccountFile>(data));
+        accountRevision = Revision(data);
         accountsLoaded = true;
         return result;
+    }
+
+    private static byte[] ReadAccountData()
+    {
+        try { return File.ReadAllBytes(AccountPath); }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+    }
+
+    private static string Revision(byte[] data)
+    {
+        if (data == null) return null;
+        using (SHA256 hash = SHA256.Create())
+            return Convert.ToBase64String(hash.ComputeHash(data));
     }
 
     private static List<Account> DecodeAccounts(AccountFile file)
@@ -77,7 +76,17 @@ internal static class Storage
                 PasswordCipher = Protect(account.Password)
             });
         }
-        Serialize(AccountPath, file);
+        byte[] data = Serialize(file);
+        string revision = Revision(data);
+        // Serialize writers from separate instances, then reject a stale editor snapshot.
+        using (new FileStream(AccountPath + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite,
+            FileShare.None, 1, FileOptions.DeleteOnClose))
+        {
+            if (Revision(ReadAccountData()) != accountRevision)
+                throw new InvalidOperationException("账号文件已被其他程序修改，请重新启动登录器。");
+            WriteAtomic(AccountPath, data, accountRevision != null);
+            accountRevision = revision;
+        }
     }
 
     public static ConfigData LoadConfig()
@@ -86,7 +95,7 @@ internal static class Storage
         {
             try
             {
-                ConfigData loaded = Deserialize<ConfigData>(ConfigPath);
+                ConfigData loaded = Deserialize<ConfigData>(File.ReadAllBytes(ConfigPath));
                 if (loaded != null) return NormalizeConfig(loaded);
             }
             catch
@@ -99,7 +108,7 @@ internal static class Storage
     public static void SaveConfig(ConfigData config)
     {
         Directory.CreateDirectory(DataDirectory);
-        Serialize(ConfigPath, config);
+        WriteAtomic(ConfigPath, Serialize(config), File.Exists(ConfigPath));
     }
 
     private static ConfigData NormalizeConfig(ConfigData config)
@@ -128,22 +137,39 @@ internal static class Storage
         return Encoding.UTF8.GetString(clear);
     }
 
-    private static void Serialize<T>(string path, T value)
+    private static void WriteAtomic(string path, byte[] data, bool replace)
     {
-        string temporaryPath = path + ".tmp";
-        DataContractJsonSerializer serializer = new DataContractJsonSerializer(typeof(T));
-        using (FileStream stream = File.Create(temporaryPath))
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
         {
-            serializer.WriteObject(stream, value);
+            using (FileStream stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(data, 0, data.Length);
+                stream.Flush(true);
+            }
+            if (replace) File.Replace(temp, path, null);
+            else File.Move(temp, path);
         }
-        File.Copy(temporaryPath, path, true);
-        File.Delete(temporaryPath);
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
     }
 
-    private static T Deserialize<T>(string path)
+    private static byte[] Serialize<T>(T value)
     {
         DataContractJsonSerializer serializer = new DataContractJsonSerializer(typeof(T));
-        using (FileStream stream = File.OpenRead(path))
+        using (MemoryStream stream = new MemoryStream())
+        {
+            serializer.WriteObject(stream, value);
+            return stream.ToArray();
+        }
+    }
+
+    private static T Deserialize<T>(byte[] data)
+    {
+        DataContractJsonSerializer serializer = new DataContractJsonSerializer(typeof(T));
+        using (MemoryStream stream = new MemoryStream(data, false))
         {
             return (T)serializer.ReadObject(stream);
         }

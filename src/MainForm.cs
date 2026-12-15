@@ -509,6 +509,11 @@ internal sealed class MainForm : Form
         {
             Storage.SaveAccounts(updated);
         }
+        catch (InvalidOperationException)
+        {
+            SetStatus("账号文件状态已变化，未保存。请重启登录器后重试。", Color.DarkRed);
+            return false;
+        }
         catch (Exception)
         {
             SetStatus("保存失败，账号列表未更新。请检查文件权限和磁盘空间。", Color.DarkRed);
