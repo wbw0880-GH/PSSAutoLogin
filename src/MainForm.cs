@@ -21,6 +21,7 @@ internal sealed partial class MainForm : Form
     private bool picking;
     private bool restoringWindow;
     private readonly ConfigData config;
+    private readonly TabControl tabs = new TabControl();
     private readonly ComboBox startPage = new ComboBox();
     private readonly CheckBox useVisionCheck = new CheckBox();
     private readonly CheckBox slowTypingCheck = new CheckBox();
@@ -180,7 +181,8 @@ internal sealed partial class MainForm : Form
         header.Controls.Add(version, 2, 0);
         root.Controls.Add(header, 0, 0);
 
-        TabControl tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(14, 6) };
+        tabs.Dock = DockStyle.Fill;
+        tabs.Padding = new Point(14, 6);
         TabPage accountPage = new TabPage("账号");
         TabPage settingsPage = new TabPage("登录设置");
         foreach (TabPage page in new[] { accountPage, settingsPage })
@@ -553,6 +555,7 @@ internal sealed partial class MainForm : Form
         if (accountsReadOnly || accounts.Count == 0 || HasEdits())
         {
             ShowLauncher();
+            tabs.SelectedIndex = 0;
             SetStatus(accountsReadOnly ? "账号库只读，请先检查备份。" : HasEdits() ?
                 "请先保存或撤销修改，再快速切换账号。" : "请先添加并保存账号。", Color.DarkOrange);
             return;

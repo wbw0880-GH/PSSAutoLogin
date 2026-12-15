@@ -59,9 +59,12 @@ internal sealed partial class MainForm
         shortcutId = next;
         shortcutStatus.Text = next == 0 ? "已关闭" : "已启用";
         shortcutStatus.ForeColor = next == 0 ? Color.DimGray : Color.DarkGreen;
-        trayMenu.Items[0].Text = "快速切换账号" + (next == 0 ? "" : "    " + shortcut.Text);
+        string key = (string)shortcut.SelectedItem;
+        trayMenu.Items[0].Text = "快速切换账号" + (next == 0 ? "" : "    " + key);
+        tray.Text = "PSS 自动登录器" + (next == 0 ? "" : "  ·  " + key + " 快速切换");
+        footer.Text = SafetyHelp + (next == 0 ? "" : "  ·  " + key + " 快速切换");
         if (Visible && shortcut.Focused)
-            SetStatus(next == 0 ? "已关闭全局热键，仍可从托盘快速切换。" : "按 " + shortcut.Text + " 打开快速切换窗口。", Color.DimGray);
+            SetStatus(next == 0 ? "已关闭全局热键，仍可从托盘快速切换。" : "按 " + key + " 打开快速切换窗口。", Color.DimGray);
     }
 
     private void ReleaseShortcut()
