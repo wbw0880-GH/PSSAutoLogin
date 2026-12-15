@@ -34,6 +34,16 @@ internal sealed class QuickSwitchForm : Form
 
     internal int StartPage { get { return page.SelectedIndex; } }
 
+    private static string DisplayName(Account account)
+    {
+        // Saving without an alias uses the username as the main list's display name.
+        if (!String.Equals(account.Name, account.Username, StringComparison.OrdinalIgnoreCase))
+            return account.Name;
+        int end = account.Username.IndexOf('@');
+        if (end < 0) end = account.Username.Length;
+        return end < 4 ? "未命名账号" : account.Username.Substring(0, 1) + "***" + account.Username[end - 1];
+    }
+
     public QuickSwitchForm(List<Account> accounts, string selected, ComboBox startPage)
     {
         Text = "PSS 快速切换";
@@ -44,7 +54,7 @@ internal sealed class QuickSwitchForm : Form
         MaximizeBox = MinimizeBox = false;
         BackColor = Color.White;
         foreach (Account account in accounts)
-            rows.Add(new Row { Id = account.Id, Name = account.Name, Group = account.Details.Group,
+            rows.Add(new Row { Id = account.Id, Name = DisplayName(account), Group = account.Details.Group,
                 Favorite = account.Details.Favorite, Number = rows.Count + 1 });
 
         TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12),
