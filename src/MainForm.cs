@@ -461,7 +461,7 @@ internal sealed class MainForm : Form
         SetStatus("输入新账号信息，然后点击“保存账号”。", Color.DimGray);
     }
 
-    private Account SaveCurrentAccount()
+    private Account SaveCurrentAccount(bool forLogin = false)
     {
         if (accountsReadOnly) return null;
         string name = nameText.Text.Trim();
@@ -474,6 +474,18 @@ internal sealed class MainForm : Form
         }
 
         Account selected = SelectedAccount();
+        if (forLogin && selected != null &&
+            (selected.Name != name || selected.Username != username || selected.Password != passwordText.Text))
+        {
+            DialogResult answer = MessageBox.Show(this,
+                "当前账号有未保存的修改。是否保存修改并继续登录？\n选择“否”会保留编辑内容并取消本次登录。",
+                "确认账号修改", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes)
+            {
+                SetStatus("登录已取消，修改尚未保存。", Color.DimGray);
+                return null;
+            }
+        }
         Account account = new Account
         {
             Id = selected == null ? Guid.NewGuid().ToString("N") : selected.Id,
@@ -659,7 +671,7 @@ internal sealed class MainForm : Form
             return;
         }
 
-        Account account = SaveCurrentAccount();
+        Account account = SaveCurrentAccount(true);
         if (account == null) return;
         try
         {
