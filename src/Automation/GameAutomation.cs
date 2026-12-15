@@ -49,7 +49,7 @@ internal static class GameAutomation
         return found != IntPtr.Zero ? found : titleMatch;
     }
 
-    public static LoginTiming Run(Account account, ConfigData config, bool openLoginDialog, Action<string> report)
+    public static LoginTiming Run(Account account, ConfigData config, LoginStart start, Action<string> report)
     {
         Stopwatch timer = Stopwatch.StartNew();
         LoginTiming timing = new LoginTiming();
@@ -62,7 +62,7 @@ internal static class GameAutomation
         using (GameVision vision = config.UseImageRecognition == true ? new GameVision() : null)
         {
             PointSetting accountPoint = config.AccountPoint;
-            if (openLoginDialog)
+            if (start == LoginStart.Main)
             {
                 if (vision != null)
                 {
@@ -75,11 +75,6 @@ internal static class GameAutomation
                         throw VisionError(window, vision, "主界面锤子图标", hammer.Score);
                     // The next template confirms the page transition after each navigation click.
                     input.ClickPoint(settingsPoint, false);
-
-                    report("正在等待设置页出现…");
-                    PointSetting loginAsPoint = RequireMatch(window, vision, "login_as", "设置页“登录为”", config, input);
-                    report("正在打开账号登录窗口…");
-                    input.ClickPoint(loginAsPoint, false);
                 }
                 else
                 {
@@ -87,9 +82,21 @@ internal static class GameAutomation
                     input.ClickPoint(config.SettingsPoint, true);
                     Thread.Sleep(550);
                     input.CheckReady();
+                }
+            }
 
-                    report("正在打开账号登录窗口…");
-                    input.ClickPoint(config.LoginAsPoint, true);
+            if (start == LoginStart.Main || start == LoginStart.Settings)
+            {
+                PointSetting loginAsPoint = config.LoginAsPoint;
+                if (vision != null)
+                {
+                    report("正在等待设置页出现…");
+                    loginAsPoint = RequireMatch(window, vision, "login_as", "设置页“登录为”", config, input);
+                }
+                report("正在打开账号登录窗口…");
+                input.ClickPoint(loginAsPoint, vision == null);
+                if (vision == null)
+                {
                     Thread.Sleep(650);
                     input.CheckReady();
                 }

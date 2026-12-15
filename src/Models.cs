@@ -11,6 +11,13 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
+internal enum LoginStart
+{
+    Main,
+    Settings,
+    Dialog
+}
+
 internal sealed class Account
 {
     public string Id { get; set; }

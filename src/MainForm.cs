@@ -20,7 +20,7 @@ internal sealed class MainForm : Form
     private readonly TextBox usernameText = new TextBox();
     private readonly TextBox passwordText = new TextBox();
     private readonly CheckBox showPasswordCheck = new CheckBox();
-    private readonly CheckBox skipOpeningCheck = new CheckBox();
+    private readonly ComboBox startPage = new ComboBox();
     private readonly CheckBox useVisionCheck = new CheckBox();
     private readonly CheckBox slowTypingCheck = new CheckBox();
     private readonly TextBox titleText = new TextBox();
@@ -239,13 +239,20 @@ internal sealed class MainForm : Form
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false
         };
-        skipOpeningCheck.Text = "已在登录框（跳过前两步）";
-        skipOpeningCheck.AutoSize = true;
-        skipOpeningCheck.Margin = new Padding(0, 7, 18, 0);
+        Label startLabel = MakeLabel("起始页");
+        startLabel.AutoSize = true;
+        startLabel.Dock = DockStyle.None;
+        startLabel.Margin = new Padding(0, 7, 4, 0);
+        startPage.DropDownStyle = ComboBoxStyle.DropDownList;
+        startPage.Width = 106;
+        startPage.Margin = new Padding(0, 3, 18, 0);
+        startPage.Items.AddRange(new object[] { "主界面", "设置页", "登录框" });
+        startPage.SelectedIndex = (int)LoginStart.Main;
         useVisionCheck.Text = "图像识别";
         useVisionCheck.AutoSize = true;
         useVisionCheck.Margin = new Padding(0, 7, 0, 0);
-        options.Controls.Add(skipOpeningCheck);
+        options.Controls.Add(startLabel);
+        options.Controls.Add(startPage);
         options.Controls.Add(useVisionCheck);
         slowTypingCheck.Text = "兼容输入（45 ms）";
         slowTypingCheck.AutoSize = true;
@@ -582,12 +589,14 @@ internal sealed class MainForm : Form
             MessageBox.Show(this, "游戏密码不能为空。", "无法登录", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        bool openLoginDialog = !skipOpeningCheck.Checked;
+        LoginStart start = (LoginStart)startPage.SelectedIndex;
         if (!useVisionCheck.Checked && (!config.AccountPoint.IsSet ||
-            (openLoginDialog && (!config.SettingsPoint.IsSet || !config.LoginAsPoint.IsSet))))
+            (start != LoginStart.Dialog && !config.LoginAsPoint.IsSet) ||
+            (start == LoginStart.Main && !config.SettingsPoint.IsSet)))
         {
-            string calibrationMessage = openLoginDialog
+            string calibrationMessage = start == LoginStart.Main
                 ? "请先校准主界面锤子图标、设置页“登录为”和账号输入框的位置。"
+                : start == LoginStart.Settings ? "请先校准设置页“登录为”和账号输入框的位置。"
                 : "请先校准账号输入框的位置。";
             MessageBox.Show(this, calibrationMessage, "尚未校准", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
@@ -622,7 +631,7 @@ internal sealed class MainForm : Form
         {
             try
             {
-                LoginTiming timing = GameAutomation.Run(accountCopy, configCopy, openLoginDialog, delegate(string message)
+                LoginTiming timing = GameAutomation.Run(accountCopy, configCopy, start, delegate(string message)
                 {
                     BeginInvoke((Action)(delegate { SetStatus(message, Color.DarkBlue); }));
                 });
@@ -665,7 +674,7 @@ internal sealed class MainForm : Form
         passwordText.Enabled = !value;
         titleText.Enabled = !value;
         showPasswordCheck.Enabled = !value;
-        skipOpeningCheck.Enabled = !value;
+        startPage.Enabled = !value;
         useVisionCheck.Enabled = !value;
         slowTypingCheck.Enabled = !value;
         newButton.Enabled = !value;
