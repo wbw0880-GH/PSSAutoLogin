@@ -22,6 +22,7 @@ internal sealed partial class MainForm
     private readonly ComboBox groupFilter = new ComboBox();
     private readonly CheckBox favoritesOnly = new CheckBox();
     private readonly Label accountCount = new Label();
+    private readonly Label accountHelp = new Label();
     private readonly Button moveUp = new Button();
     private readonly Button moveDown = new Button();
     private Account dragSource;
@@ -171,17 +172,19 @@ internal sealed partial class MainForm
         }
         editor.Controls.Add(accountButtons, 0, 5);
         editor.SetColumnSpan(accountButtons, 3);
-        Label localOnly = new Label
-        {
-            Text = accountsReadOnly
-                ? "账号库只读。请用原 Windows 用户检查 %LOCALAPPDATA%\\PSSAutoLogin 下的 accounts.dat 和 accounts.dat.bak，恢复后重启。"
-                : "搜索名称、分组或备注，拖动账号可排序。输入新分组后保存即可创建，留空为未分组。",
-            Dock = DockStyle.Fill,
-            ForeColor = Color.FromArgb(102, 112, 133),
-            TextAlign = ContentAlignment.MiddleLeft
-        };
-        editor.Controls.Add(localOnly, 0, 6);
-        editor.SetColumnSpan(localOnly, 3);
+        UpdateAccountHelp();
+        accountHelp.Dock = DockStyle.Fill;
+        accountHelp.ForeColor = Color.FromArgb(102, 112, 133);
+        accountHelp.TextAlign = ContentAlignment.MiddleLeft;
+        editor.Controls.Add(accountHelp, 0, 6);
+        editor.SetColumnSpan(accountHelp, 3);
+    }
+
+    private void UpdateAccountHelp()
+    {
+        accountHelp.Text = accountsReadOnly
+            ? "账号库只读。请使用原 Windows 用户，点击右上角“备份与恢复”查看可用备份和处理方法。"
+            : "搜索名称、分组或备注，拖动账号可排序。输入新分组后保存即可创建，留空为未分组。";
     }
 
     private string CurrentGroup()
@@ -495,8 +498,8 @@ internal sealed partial class MainForm
         if (accountsReadOnly) return;
         Account account = SelectedAccount();
         if (account == null) return;
-        DialogResult answer = MessageBox.Show(this, "确定从列表删除“" + account.Name + "”吗？\n上一版加密备份会保留此账号，直到下次修改账号库。",
-            "确认删除", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        DialogResult answer = MessageBox.Show(this, "确定从列表删除“" + account.Name + "”吗？\n自动备份会保留此账号，直到下次修改账号库。已有手动备份不受影响。",
+            "确认删除", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
         if (answer != DialogResult.Yes) return;
         List<Account> updated = new List<Account>(accounts);
         updated.Remove(account);

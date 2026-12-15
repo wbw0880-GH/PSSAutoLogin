@@ -14,7 +14,8 @@ using System.Windows.Forms;
 internal sealed partial class MainForm : Form
 {
     private List<Account> accounts;
-    private readonly bool accountsReadOnly;
+    private bool accountsReadOnly;
+    private readonly Button backupButton = new Button();
     private readonly ConfigData config;
     private readonly ComboBox startPage = new ComboBox();
     private readonly CheckBox useVisionCheck = new CheckBox();
@@ -63,7 +64,8 @@ internal sealed partial class MainForm : Form
         if (accountsReadOnly)
         {
             SetBusy(false);
-            SetStatus("账号文件无法读取，已锁定账号编辑和登录。原文件未改动。", Color.DarkRed);
+            SetStatus(Storage.CanRestoreAccounts ? "主文件缺失，请点击“备份与恢复”选择备份。" :
+                "账号文件无法读取，已锁定账号编辑和登录。原文件未改动。", Color.DarkRed);
         }
     }
 
@@ -80,8 +82,9 @@ internal sealed partial class MainForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
         Controls.Add(root);
 
-        TableLayoutPanel header = CreateTable(2, 1);
+        TableLayoutPanel header = CreateTable(3, 1);
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 70));
         Label heading = new Label
         {
@@ -99,7 +102,12 @@ internal sealed partial class MainForm : Form
             TextAlign = ContentAlignment.MiddleRight
         };
         header.Controls.Add(heading, 0, 0);
-        header.Controls.Add(version, 1, 0);
+        backupButton.Text = "备份与恢复";
+        backupButton.Size = new Size(108, 30);
+        backupButton.Anchor = AnchorStyles.Right;
+        StyleSecondaryButton(backupButton);
+        header.Controls.Add(backupButton, 1, 0);
+        header.Controls.Add(version, 2, 0);
         root.Controls.Add(header, 0, 0);
 
         TabControl tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(14, 6) };
@@ -239,6 +247,7 @@ internal sealed partial class MainForm : Form
     private void BindEvents()
     {
         BindAccountEvents();
+        backupButton.Click += delegate { OpenBackups(); };
         startPage.SelectionChangeCommitted += delegate
         {
             switch ((LoginStart)startPage.SelectedIndex)
@@ -375,6 +384,7 @@ internal sealed partial class MainForm : Form
         captureCountdown = 3;
         activeCaptureButton.Text = "3 秒后捕获";
         foreach (Button button in captureButtons) button.Enabled = false;
+        backupButton.Enabled = false;
         loginButton.Enabled = false;
         SetStatus("请将鼠标移到游戏内目标中心，保持不动。", Color.DarkBlue);
         captureTimer.Start();
@@ -403,6 +413,7 @@ internal sealed partial class MainForm : Form
             activeCaptureButton.Text = "捕获位置";
             activeCaptureButton = null;
             foreach (Button button in captureButtons) button.Enabled = true;
+            backupButton.Enabled = !busy;
             loginButton.Enabled = !accountsReadOnly;
         }
     }
@@ -538,6 +549,7 @@ internal sealed partial class MainForm : Form
     private void SetBusy(bool value)
     {
         busy = value;
+        backupButton.Enabled = !value && !captureTimer.Enabled;
         bool canEdit = !value && !accountsReadOnly;
         accountTools.Enabled = canEdit;
         groupText.Enabled = canEdit;
