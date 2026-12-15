@@ -244,6 +244,7 @@ internal sealed class MainForm : Form
         startLabel.Dock = DockStyle.None;
         startLabel.Margin = new Padding(0, 7, 4, 0);
         startPage.DropDownStyle = ComboBoxStyle.DropDownList;
+        startPage.AccessibleName = "起始页";
         startPage.Width = 106;
         startPage.Margin = new Padding(0, 3, 18, 0);
         startPage.Items.AddRange(new object[] { "主界面", "设置页", "登录框" });
@@ -266,7 +267,7 @@ internal sealed class MainForm : Form
         StylePrimaryButton(loginButton);
         root.Controls.Add(loginButton, 0, 3);
 
-        statusLabel.Text = "选择账号后点击一键登录";
+        statusLabel.Text = "请选择账号和起始页。开启图像识别后可选“自动判断”。";
         statusLabel.Dock = DockStyle.Fill;
         statusLabel.AutoEllipsis = true;
         statusLabel.TextAlign = ContentAlignment.MiddleLeft;
@@ -303,6 +304,24 @@ internal sealed class MainForm : Form
         saveButton.Click += delegate { SaveCurrentAccount(); };
         deleteButton.Click += delegate { DeleteSelectedAccount(); };
         showPasswordCheck.CheckedChanged += delegate { passwordText.UseSystemPasswordChar = !showPasswordCheck.Checked; };
+        startPage.SelectionChangeCommitted += delegate
+        {
+            switch ((LoginStart)startPage.SelectedIndex)
+            {
+                case LoginStart.Automatic:
+                    SetStatus("无法判断页面时会停止。已知当前页面时，直接指定起始页更快。", Color.DimGray);
+                    break;
+                case LoginStart.Dialog:
+                    SetStatus("将直接输入，请先确认账号框和密码框都为空。", Color.DimGray);
+                    break;
+                case LoginStart.Settings:
+                    SetStatus("请停在游戏设置页，将从“登录为”开始。", Color.DimGray);
+                    break;
+                case LoginStart.Main:
+                    SetStatus("请停在游戏主界面，将从锤子图标开始。", Color.DimGray);
+                    break;
+            }
+        };
         useVisionCheck.CheckedChanged += delegate
         {
             if (useVisionCheck.Checked)
@@ -312,7 +331,10 @@ internal sealed class MainForm : Form
             else
             {
                 if (startPage.SelectedIndex == (int)LoginStart.Automatic)
+                {
                     startPage.SelectedIndex = (int)LoginStart.Main;
+                    SetStatus("已关闭图像识别，起始页切回主界面。请确认手动坐标。", Color.DarkOrange);
+                }
                 startPage.Items.RemoveAt((int)LoginStart.Automatic);
             }
         };
