@@ -10,6 +10,11 @@ internal sealed partial class MainForm
     private int activeChoice;
     private bool shortcutReady;
 
+    private string ShortcutHelp
+    {
+        get { return SafetyHelp + (shortcutId == 0 ? "" : "  ·  " + shortcut.Items[activeChoice] + " 快速切换"); }
+    }
+
     private void InitializeShortcut()
     {
         shortcut.AccessibleName = "快速切换全局快捷键";
@@ -62,7 +67,7 @@ internal sealed partial class MainForm
         string key = (string)shortcut.SelectedItem;
         trayMenu.Items[0].Text = "快速切换账号" + (next == 0 ? "" : "    " + key);
         tray.Text = "PSS 自动登录器" + (next == 0 ? "" : "  ·  " + key + " 快速切换");
-        footer.Text = SafetyHelp + (next == 0 ? "" : "  ·  " + key + " 快速切换");
+        footer.Text = ShortcutHelp;
         if (Visible && shortcut.Focused)
             SetStatus(next == 0 ? "已关闭全局热键，仍可从托盘快速切换。" : "按 " + key + " 打开快速切换窗口。", Color.DimGray);
     }

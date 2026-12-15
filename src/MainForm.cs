@@ -584,7 +584,7 @@ internal sealed partial class MainForm : Form
     private void StartLogin(bool quick = false)
     {
         if (busy || captureTimer.Enabled || accountsReadOnly) return;
-        footer.Text = SafetyHelp;
+        footer.Text = ShortcutHelp;
         if (String.IsNullOrEmpty(passwordText.Text))
         {
             MessageBox.Show(this, "游戏密码不能为空。", "无法登录", MessageBoxButtons.OK, MessageBoxIcon.Warning);
