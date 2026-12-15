@@ -41,8 +41,8 @@ internal sealed partial class MainForm : Form
         Text = "PSS 自动登录器 v" + Application.ProductVersion;
         Font = new Font("Microsoft YaHei UI", 9F);
         BackColor = Color.FromArgb(245, 247, 250);
-        ClientSize = new Size(560, 560);
-        MinimumSize = new Size(550, 570);
+        ClientSize = new Size(632, 586);
+        MinimumSize = new Size(620, 610);
         StartPosition = FormStartPosition.CenterScreen;
 
         try
@@ -530,6 +530,11 @@ internal sealed partial class MainForm : Form
     {
         busy = value;
         bool canEdit = !value && !accountsReadOnly;
+        accountTools.Enabled = canEdit;
+        groupText.Enabled = canEdit;
+        noteText.Enabled = canEdit;
+        favoriteCheck.Enabled = canEdit;
+        revertButton.Enabled = canEdit;
         accountList.Enabled = canEdit;
         nameText.Enabled = canEdit;
         usernameText.Enabled = canEdit;
@@ -559,6 +564,11 @@ internal sealed partial class MainForm : Form
         {
             e.Cancel = true;
             SetStatus("请先等待当前操作结束，或按 Esc 中止自动登录。", Color.DarkOrange);
+            return;
+        }
+        if (e.CloseReason == CloseReason.UserClosing && !CanDiscardEdits())
+        {
+            e.Cancel = true;
             return;
         }
         try

@@ -41,7 +41,7 @@ internal sealed class Account
 
     public override string ToString()
     {
-        return Name;
+        return Details.Favorite ? "★ " + Name : Name;
     }
 }
 
