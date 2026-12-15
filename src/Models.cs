@@ -93,6 +93,7 @@ internal sealed class ConfigData
     [DataMember] public PointSetting AccountPoint { get; set; }
     [DataMember] public bool? UseImageRecognition { get; set; }
     [DataMember] public bool UseSlowTyping { get; set; }
+    [DataMember] public bool DoubleClickLogin { get; set; }
     [DataMember] public double MatchThreshold { get; set; }
     [DataMember] public int StepTimeoutMs { get; set; }
 
@@ -106,6 +107,7 @@ internal sealed class ConfigData
             AccountPoint = AccountPoint.Clone(),
             UseImageRecognition = UseImageRecognition,
             UseSlowTyping = UseSlowTyping,
+            DoubleClickLogin = DoubleClickLogin,
             MatchThreshold = MatchThreshold,
             StepTimeoutMs = StepTimeoutMs
         };

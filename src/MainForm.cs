@@ -19,6 +19,7 @@ internal sealed partial class MainForm : Form
     private readonly ComboBox startPage = new ComboBox();
     private readonly CheckBox useVisionCheck = new CheckBox();
     private readonly CheckBox slowTypingCheck = new CheckBox();
+    private readonly CheckBox doubleClickLogin = new CheckBox();
     private readonly TextBox titleText = new TextBox();
     private readonly TextBox settingsPointText = new TextBox();
     private readonly TextBox loginAsPointText = new TextBox();
@@ -115,12 +116,12 @@ internal sealed partial class MainForm : Form
 
         BuildAccountPage(accountPage);
 
-        TableLayoutPanel configLayout = CreateTable(3, 6);
+        TableLayoutPanel configLayout = CreateTable(3, 7);
         configLayout.BackColor = Color.White;
         configLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
         configLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         configLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 94));
-        for (int i = 0; i < 5; i++) configLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        for (int i = 0; i < 6; i++) configLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         configLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         settingsPage.Controls.Add(configLayout);
 
@@ -155,6 +156,12 @@ internal sealed partial class MainForm : Form
         configLayout.Controls.Add(MakeLabel("密码与确认"), 0, 4);
         configLayout.Controls.Add(tabHint, 1, 4);
         configLayout.Controls.Add(noCalibration, 2, 4);
+        doubleClickLogin.Text = "双击账号直接登录（会发送回车）";
+        doubleClickLogin.AutoSize = true;
+        doubleClickLogin.Anchor = AnchorStyles.Left;
+        configLayout.Controls.Add(MakeLabel("快捷操作"), 0, 5);
+        configLayout.Controls.Add(doubleClickLogin, 1, 5);
+        configLayout.SetColumnSpan(doubleClickLogin, 2);
         Label calibrationHelp = new Label
         {
             Text = "捕获后 3 秒内将鼠标悬停到目标中心，无需点击。",
@@ -162,7 +169,7 @@ internal sealed partial class MainForm : Form
             ForeColor = Color.FromArgb(102, 112, 133),
             TextAlign = ContentAlignment.MiddleLeft
         };
-        configLayout.Controls.Add(calibrationHelp, 0, 5);
+        configLayout.Controls.Add(calibrationHelp, 0, 6);
         configLayout.SetColumnSpan(calibrationHelp, 3);
 
         FlowLayoutPanel options = new FlowLayoutPanel
@@ -321,6 +328,7 @@ internal sealed partial class MainForm : Form
         titleText.Text = config.WindowTitle;
         useVisionCheck.Checked = config.UseImageRecognition == true;
         slowTypingCheck.Checked = config.UseSlowTyping;
+        doubleClickLogin.Checked = config.DoubleClickLogin;
         UpdatePointText(settingsPointText, config.SettingsPoint);
         UpdatePointText(loginAsPointText, config.LoginAsPoint);
         UpdatePointText(accountPointText, config.AccountPoint);
@@ -336,6 +344,7 @@ internal sealed partial class MainForm : Form
         config.WindowTitle = titleText.Text.Trim();
         config.UseImageRecognition = useVisionCheck.Checked;
         config.UseSlowTyping = slowTypingCheck.Checked;
+        config.DoubleClickLogin = doubleClickLogin.Checked;
         Storage.SaveConfig(config);
     }
 
@@ -544,6 +553,7 @@ internal sealed partial class MainForm : Form
         startPage.Enabled = !value;
         useVisionCheck.Enabled = !value;
         slowTypingCheck.Enabled = !value;
+        doubleClickLogin.Enabled = canEdit;
         newButton.Enabled = canEdit;
         saveButton.Enabled = canEdit;
         deleteButton.Enabled = canEdit;

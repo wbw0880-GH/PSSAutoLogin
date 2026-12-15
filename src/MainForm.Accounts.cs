@@ -25,6 +25,7 @@ internal sealed partial class MainForm
     private readonly Button moveUp = new Button();
     private readonly Button moveDown = new Button();
     private Account dragSource;
+    private Account firstClick;
     private Point dragOrigin;
     private bool dragging;
     private Account editingAccount;
@@ -45,6 +46,7 @@ internal sealed partial class MainForm
         moveUp.Click += delegate { MoveAccount(SelectedAccount(), accountList.SelectedIndex - 1); };
         moveDown.Click += delegate { MoveAccount(SelectedAccount(), accountList.SelectedIndex + 1); };
         accountList.MouseDown += AccountMouseDown;
+        accountList.MouseDoubleClick += AccountDoubleClick;
         accountList.MouseMove += AccountMouseMove;
         accountList.MouseUp += delegate { dragSource = null; };
         accountList.DragOver += AccountDragOver;
@@ -239,6 +241,7 @@ internal sealed partial class MainForm
     private void RefreshAccountList(string selectId, bool filtering = false)
     {
         loading = true;
+        firstClick = null;
         accountList.BeginUpdate();
         try
         {
@@ -293,10 +296,25 @@ internal sealed partial class MainForm
     private void AccountMouseDown(object sender, MouseEventArgs e)
     {
         dragSource = null;
+        if (e.Clicks > 1) return;
+        firstClick = null;
         int index = AccountAt(e.Location);
         if (e.Button != MouseButtons.Left || e.Clicks != 1 || index < 0 || busy || accountsReadOnly) return;
         dragOrigin = e.Location;
         dragSource = (Account)accountList.Items[index];
+        firstClick = dragSource;
+    }
+
+    private void AccountDoubleClick(object sender, MouseEventArgs e)
+    {
+        Account clicked = firstClick;
+        firstClick = null;
+        if (!doubleClickLogin.Checked || e.Button != MouseButtons.Left || clicked == null ||
+            busy || captureTimer.Enabled || accountsReadOnly || dragging || loading) return;
+        int index = AccountAt(e.Location);
+        if (index < 0 || accountList.Items[index] != clicked || editingAccount != clicked ||
+            SelectedAccount() != clicked) return;
+        StartLogin();
     }
 
     private void AccountMouseMove(object sender, MouseEventArgs e)
@@ -312,6 +330,7 @@ internal sealed partial class MainForm
             SetStatus("请先保存或撤销修改，再拖动排序。", Color.DarkOrange);
             return;
         }
+        firstClick = null;
         dragging = true;
         try
         {
