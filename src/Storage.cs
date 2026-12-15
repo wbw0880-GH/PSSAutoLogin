@@ -5,7 +5,7 @@ using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
 using System.Text;
 
-internal static class Storage
+internal static partial class Storage
 {
     private const int AccountVersion = 3;
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("PSSAutoLogin.CurrentUser.v1");
@@ -14,14 +14,20 @@ internal static class Storage
     private static readonly string AccountPath = Path.Combine(DataDirectory, "accounts.dat");
     private static readonly string ConfigPath = Path.Combine(DataDirectory, "settings.json");
     private static bool accountsLoaded;
+    private static bool missingAccounts;
     private static string accountRevision;
 
     public static List<Account> LoadAccounts()
     {
         accountsLoaded = false;
+        missingAccounts = false;
         byte[] data = ReadAccountData();
-        if (data == null && File.Exists(AccountPath + ".bak"))
+        if (data == null && (File.Exists(AccountPath + ".bak") || File.Exists(ManualPath)))
+        {
+            accountRevision = null;
+            missingAccounts = true;
             throw new InvalidDataException("账号主文件不存在，请先检查本地备份。");
+        }
         List<Account> result = data == null ? new List<Account>() : DecodeAccounts(Deserialize<AccountFile>(data));
         accountRevision = Revision(data);
         accountsLoaded = true;
@@ -30,7 +36,12 @@ internal static class Storage
 
     private static byte[] ReadAccountData()
     {
-        try { return File.ReadAllBytes(AccountPath); }
+        return ReadOptionalFile(AccountPath);
+    }
+
+    private static byte[] ReadOptionalFile(string path)
+    {
+        try { return File.ReadAllBytes(path); }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
     }
@@ -111,37 +122,53 @@ internal static class Storage
         return true;
     }
 
+    private static FileStream LockAccountFiles()
+    {
+        Directory.CreateDirectory(DataDirectory);
+        return new FileStream(AccountPath + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite,
+            FileShare.None, 1, FileOptions.DeleteOnClose);
+    }
+
+    private static byte[] ReadUnchangedAccounts()
+    {
+        byte[] previous = ReadAccountData();
+        if (Revision(previous) != accountRevision)
+            throw new InvalidOperationException("账号文件已被其他程序修改，请重新启动登录器。");
+        return previous;
+    }
+
     public static void SaveAccounts(List<Account> accounts)
     {
         if (!accountsLoaded) throw new InvalidOperationException("账号文件未成功读取，已禁止写入。");
-        Directory.CreateDirectory(DataDirectory);
-        // Serialize writers from separate instances, then reject a stale editor snapshot.
-        using (new FileStream(AccountPath + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite,
-            FileShare.None, 1, FileOptions.DeleteOnClose))
+        using (LockAccountFiles())
         {
-            byte[] previous = ReadAccountData();
-            if (Revision(previous) != accountRevision)
-                throw new InvalidOperationException("账号文件已被其他程序修改，请重新启动登录器。");
-
-            string backup = AccountPath + ".bak";
-            byte[] migratedBackup = null;
-            if (previous != null)
-            {
-                AccountFile file = Deserialize<AccountFile>(previous);
-                List<Account> oldAccounts = DecodeAccounts(file);
-                // Logins without edits must not rotate the last useful backup.
-                if (file.Version != 0 && SameAccounts(oldAccounts, accounts)) return;
-                // Legacy files may contain plaintext display names, even email addresses.
-                if (file.Version == 0) migratedBackup = EncodeAccounts(oldAccounts);
-            }
-            byte[] data = EncodeAccounts(accounts);
-            if (!SameAccounts(accounts, DecodeAccounts(Deserialize<AccountFile>(data))))
-                throw new InvalidDataException();
-            string revision = Revision(data);
-            if (migratedBackup != null) WriteAtomic(backup, migratedBackup, File.Exists(backup));
-            WriteAtomic(AccountPath, data, previous != null, migratedBackup == null ? backup : null);
-            accountRevision = revision;
+            byte[] previous = ReadUnchangedAccounts();
+            if (previous == null && (File.Exists(AccountPath + ".bak") || File.Exists(ManualPath)))
+                throw new InvalidOperationException();
+            SaveAccountsLocked(accounts, previous);
         }
+    }
+
+    private static void SaveAccountsLocked(List<Account> accounts, byte[] previous)
+    {
+        string backup = AccountPath + ".bak";
+        byte[] migratedBackup = null;
+        if (previous != null)
+        {
+            AccountFile file = Deserialize<AccountFile>(previous);
+            List<Account> oldAccounts = DecodeAccounts(file);
+            // Logins without edits must not rotate the last useful backup.
+            if (file.Version != 0 && SameAccounts(oldAccounts, accounts)) return;
+            // Legacy files may contain plaintext display names, even email addresses.
+            if (file.Version == 0) migratedBackup = EncodeAccounts(oldAccounts);
+        }
+        byte[] data = EncodeAccounts(accounts);
+        if (!SameAccounts(accounts, DecodeAccounts(Deserialize<AccountFile>(data))))
+            throw new InvalidDataException();
+        string revision = Revision(data);
+        if (migratedBackup != null) WriteAtomic(backup, migratedBackup, File.Exists(backup));
+        WriteAtomic(AccountPath, data, previous != null, migratedBackup == null ? backup : null);
+        accountRevision = revision;
     }
 
     public static ConfigData LoadConfig()
