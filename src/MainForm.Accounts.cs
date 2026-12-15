@@ -193,9 +193,8 @@ internal sealed partial class MainForm
         return groupFilter.SelectedIndex == 1 ? String.Empty : (string)groupText.Items[groupFilter.SelectedIndex - 2];
     }
 
-    private void RebuildGroups()
+    private void RebuildGroups(string previous)
     {
-        string previous = CurrentGroup();
         SortedSet<string> groups = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (Account account in accounts)
             if (account.Details.Group.Length != 0) groups.Add(account.Details.Group);
@@ -241,7 +240,7 @@ internal sealed partial class MainForm
         RefreshAccountList(editingAccount == null ? null : editingAccount.Id, true);
     }
 
-    private void RefreshAccountList(string selectId, bool filtering = false)
+    private void RefreshAccountList(string selectId, bool filtering = false, ViewSelection restored = null)
     {
         loading = true;
         firstClick = null;
@@ -250,10 +249,12 @@ internal sealed partial class MainForm
         {
             if (!filtering)
             {
-                RebuildGroups();
+                RebuildGroups(restored == null ? CurrentGroup() : restored.Group);
+                if (restored != null) favoritesOnly.Checked = restored.FavoritesOnly;
                 // A newly saved account may no longer belong to the current view.
                 Account saved = accounts.Find(delegate(Account a) { return a.Id == selectId; });
-                if (saved != null && !MatchesFilter(saved))
+                if ((saved != null && !MatchesFilter(saved)) ||
+                    (restored != null && !accounts.Exists(MatchesFilter)))
                 {
                     searchText.Clear();
                     groupFilter.SelectedIndex = 0;

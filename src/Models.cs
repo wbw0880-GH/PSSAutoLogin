@@ -85,8 +85,18 @@ internal sealed class PointSetting
 }
 
 [DataContract]
+internal sealed class ViewSelection
+{
+    [DataMember] public string AccountId;
+    [DataMember] public string Group;
+    [DataMember] public bool FavoritesOnly;
+    [DataMember] public int StartPage;
+}
+
+[DataContract]
 internal sealed class ConfigData
 {
+    [DataMember] public string SelectionCipher { get; set; }
     [DataMember] public string WindowTitle { get; set; }
     [DataMember] public PointSetting SettingsPoint { get; set; }
     [DataMember] public PointSetting LoginAsPoint { get; set; }

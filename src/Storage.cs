@@ -187,6 +187,24 @@ internal static partial class Storage
         return NormalizeConfig(new ConfigData());
     }
 
+    public static ViewSelection LoadSelection(ConfigData config)
+    {
+        if (String.IsNullOrEmpty(config.SelectionCipher)) return new ViewSelection();
+        try
+        {
+            byte[] clear = ProtectedData.Unprotect(Convert.FromBase64String(config.SelectionCipher),
+                Entropy, DataProtectionScope.CurrentUser);
+            try { return Deserialize<ViewSelection>(clear) ?? new ViewSelection(); }
+            finally { Array.Clear(clear, 0, clear.Length); }
+        }
+        catch (Exception) { return new ViewSelection(); }
+    }
+
+    public static void RememberSelection(ConfigData config, ViewSelection selection)
+    {
+        config.SelectionCipher = ProtectBytes(Serialize(selection));
+    }
+
     public static void SaveConfig(ConfigData config)
     {
         Directory.CreateDirectory(DataDirectory);

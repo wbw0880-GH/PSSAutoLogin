@@ -61,7 +61,6 @@ internal sealed partial class MainForm : Form
         config = Storage.LoadConfig();
         BuildInterface();
         BindEvents();
-        RefreshAccountList(null);
         LoadConfigIntoInterface();
         InitializeTray();
         if (accountsReadOnly)
@@ -395,6 +394,12 @@ internal sealed partial class MainForm : Form
         useVisionCheck.Checked = config.UseImageRecognition == true;
         slowTypingCheck.Checked = config.UseSlowTyping;
         doubleClickLogin.Checked = config.DoubleClickLogin;
+        ViewSelection selection = Storage.LoadSelection(config);
+        if (selection.StartPage >= 0 && selection.StartPage < startPage.Items.Count)
+            startPage.SelectedIndex = selection.StartPage;
+        RefreshAccountList(selection.AccountId, false, selection);
+        if (startPage.SelectedIndex == (int)LoginStart.Dialog)
+            SetStatus("已恢复起始页“登录框”。登录前请确认游戏内账号和密码框都为空。", Color.DarkOrange);
         UpdatePointText(settingsPointText, config.SettingsPoint);
         UpdatePointText(loginAsPointText, config.LoginAsPoint);
         UpdatePointText(accountPointText, config.AccountPoint);
@@ -411,6 +416,14 @@ internal sealed partial class MainForm : Form
         config.UseImageRecognition = useVisionCheck.Checked;
         config.UseSlowTyping = slowTypingCheck.Checked;
         config.DoubleClickLogin = doubleClickLogin.Checked;
+        if (!accountsReadOnly)
+            Storage.RememberSelection(config, new ViewSelection
+            {
+                AccountId = editingAccount == null ? null : editingAccount.Id,
+                Group = CurrentGroup(),
+                FavoritesOnly = favoritesOnly.Checked,
+                StartPage = startPage.SelectedIndex
+            });
         Storage.SaveConfig(config);
     }
 
