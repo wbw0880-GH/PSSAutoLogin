@@ -111,6 +111,12 @@ internal static class NativeMethods
     internal static extern bool IsWindowVisible(IntPtr window);
 
     [DllImport("user32.dll")]
+    internal static extern bool IsWindowEnabled(IntPtr window);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr GetLastActivePopup(IntPtr window);
+
+    [DllImport("user32.dll")]
     internal static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 
     [DllImport("kernel32.dll")]

@@ -16,6 +16,8 @@ internal sealed partial class MainForm : Form
     private List<Account> accounts;
     private bool accountsReadOnly;
     private readonly Button backupButton = new Button();
+    private readonly NotifyIcon tray = new NotifyIcon();
+    private readonly ContextMenuStrip trayMenu = new ContextMenuStrip();
     private readonly ConfigData config;
     private readonly ComboBox startPage = new ComboBox();
     private readonly CheckBox useVisionCheck = new CheckBox();
@@ -61,12 +63,67 @@ internal sealed partial class MainForm : Form
         BindEvents();
         RefreshAccountList(null);
         LoadConfigIntoInterface();
+        InitializeTray();
         if (accountsReadOnly)
         {
             SetBusy(false);
             SetStatus(Storage.CanRestoreAccounts ? "主文件缺失，请点击“备份与恢复”选择备份。" :
                 "账号文件无法读取，已锁定账号编辑和登录。原文件未改动。", Color.DarkRed);
         }
+    }
+
+    private void InitializeTray()
+    {
+        tray.Icon = SystemIcons.Application;
+        tray.Text = "PSS 自动登录器";
+        trayMenu.Items.Add("打开登录器", null, delegate { ShowLauncher(); });
+        trayMenu.Items.Add(new ToolStripSeparator());
+        trayMenu.Items.Add("退出", null, delegate
+        {
+            if (!NativeMethods.IsWindowEnabled(Handle)) { ShowLauncher(); return; }
+            if (busy || captureTimer.Enabled) return;
+            if (HasEdits()) ShowLauncher();
+            Close();
+        });
+        trayMenu.Opening += delegate
+        {
+            foreach (ToolStripItem item in trayMenu.Items) item.Enabled = !busy && !captureTimer.Enabled;
+        };
+        tray.ContextMenuStrip = trayMenu;
+        tray.DoubleClick += delegate { ShowLauncher(); };
+        Shown += delegate { tray.Visible = true; };
+        Resize += delegate
+        {
+            if (WindowState == FormWindowState.Minimized && tray.Visible)
+            {
+                showPasswordCheck.Checked = false;
+                Hide();
+            }
+        };
+    }
+
+    internal void ShowLauncher()
+    {
+        if (IsDisposed || Disposing || busy || captureTimer.Enabled) return;
+        if (!NativeMethods.IsWindowEnabled(Handle))
+        {
+            NativeMethods.SetForegroundWindow(NativeMethods.GetLastActivePopup(Handle));
+            return;
+        }
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Show();
+        Activate();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            tray.Dispose();
+            trayMenu.Dispose();
+            captureTimer.Dispose();
+        }
+        base.Dispose(disposing);
     }
 
     private void BuildInterface()
