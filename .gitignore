@@ -10,3 +10,11 @@ PSSAutoLogin.exe.config
 /*.dll
 *.user
 *.suo
+
+# Local PSSAutoLogin data, backups, locks and crash remnants
+accounts.dat
+accounts.dat.*
+settings.json
+settings.json.*.tmp
+settings.json.tmp
+logs/login-*.png
