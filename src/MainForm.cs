@@ -181,8 +181,8 @@ internal sealed class MainForm : Form
         Label localOnly = new Label
         {
             Text = accountsReadOnly
-                ? "账号库只读。请用原 Windows 用户登录，检查 %LOCALAPPDATA%\\PSSAutoLogin 下的 accounts.dat 后重启。"
-                : "凭据由 Windows DPAPI 加密，仅保存在本机。",
+                ? "账号库只读。请用原 Windows 用户检查 %LOCALAPPDATA%\\PSSAutoLogin 下的 accounts.dat 和 accounts.dat.bak，恢复后重启。"
+                : "保存时使用 Windows DPAPI 加密名称和凭据，本机保留上一版加密备份。",
             Dock = DockStyle.Fill,
             ForeColor = Color.FromArgb(102, 112, 133),
             TextAlign = ContentAlignment.MiddleLeft
@@ -494,7 +494,7 @@ internal sealed class MainForm : Form
         if (accountsReadOnly) return;
         Account account = SelectedAccount();
         if (account == null) return;
-        DialogResult answer = MessageBox.Show(this, "确定删除“" + account.Name + "”及其本机凭据吗？",
+        DialogResult answer = MessageBox.Show(this, "确定从列表删除“" + account.Name + "”吗？\n上一版加密备份会保留此账号，直到下次修改账号库。",
             "确认删除", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         if (answer != DialogResult.Yes) return;
         List<Account> updated = new List<Account>(accounts);

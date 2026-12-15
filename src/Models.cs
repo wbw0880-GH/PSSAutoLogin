@@ -37,6 +37,7 @@ internal sealed class AccountRecord
 {
     [DataMember] public string Id { get; set; }
     [DataMember] public string Name { get; set; }
+    [DataMember] public string NameCipher { get; set; }
     [DataMember] public string UsernameCipher { get; set; }
     [DataMember] public string PasswordCipher { get; set; }
 }
@@ -44,6 +45,7 @@ internal sealed class AccountRecord
 [DataContract]
 internal sealed class AccountFile
 {
+    [DataMember] public int Version { get; set; }
     [DataMember] public List<AccountRecord> Accounts { get; set; }
 }
 
