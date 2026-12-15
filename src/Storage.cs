@@ -18,21 +18,44 @@ internal static class Storage
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PSSAutoLogin");
     private static readonly string AccountPath = Path.Combine(DataDirectory, "accounts.dat");
     private static readonly string ConfigPath = Path.Combine(DataDirectory, "settings.json");
+    private static bool accountsLoaded;
 
     public static List<Account> LoadAccounts()
     {
-        List<Account> result = new List<Account>();
-        if (!File.Exists(AccountPath)) return result;
+        accountsLoaded = false;
+        List<Account> result;
+        try
+        {
+            result = DecodeAccounts(Deserialize<AccountFile>(AccountPath));
+        }
+        catch (FileNotFoundException)
+        {
+            result = new List<Account>();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            result = new List<Account>();
+        }
+        accountsLoaded = true;
+        return result;
+    }
 
-        AccountFile file = Deserialize<AccountFile>(AccountPath);
-        if (file == null || file.Accounts == null) return result;
+    private static List<Account> DecodeAccounts(AccountFile file)
+    {
+        if (file == null || file.Accounts == null) throw new InvalidDataException();
+        List<Account> result = new List<Account>();
+        HashSet<string> ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (AccountRecord record in file.Accounts)
         {
+            if (record == null || String.IsNullOrWhiteSpace(record.Id) || !ids.Add(record.Id)
+                || String.IsNullOrWhiteSpace(record.Name)) throw new InvalidDataException();
+            string username = Unprotect(record.UsernameCipher);
+            if (String.IsNullOrWhiteSpace(username)) throw new InvalidDataException();
             result.Add(new Account
             {
                 Id = record.Id,
                 Name = record.Name,
-                Username = Unprotect(record.UsernameCipher),
+                Username = username,
                 Password = Unprotect(record.PasswordCipher)
             });
         }
@@ -41,6 +64,7 @@ internal static class Storage
 
     public static void SaveAccounts(List<Account> accounts)
     {
+        if (!accountsLoaded) throw new InvalidOperationException("账号文件未成功读取，已禁止写入。");
         Directory.CreateDirectory(DataDirectory);
         AccountFile file = new AccountFile { Accounts = new List<AccountRecord>() };
         foreach (Account account in accounts)

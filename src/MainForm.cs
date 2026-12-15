@@ -13,7 +13,8 @@ using System.Windows.Forms;
 
 internal sealed class MainForm : Form
 {
-    private readonly List<Account> accounts;
+    private List<Account> accounts;
+    private readonly bool accountsReadOnly;
     private readonly ConfigData config;
     private readonly ListBox accountList = new ListBox();
     private readonly TextBox nameText = new TextBox();
@@ -56,10 +57,9 @@ internal sealed class MainForm : Form
         {
             accounts = Storage.LoadAccounts();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            MessageBox.Show(this, "账号文件读取失败。请先备份 %LOCALAPPDATA%\\PSSAutoLogin 后再处理。\n\n" + ex.Message,
-                "读取失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            accountsReadOnly = true;
             accounts = new List<Account>();
         }
         config = Storage.LoadConfig();
@@ -67,6 +67,11 @@ internal sealed class MainForm : Form
         BindEvents();
         RefreshAccountList(null);
         LoadConfigIntoInterface();
+        if (accountsReadOnly)
+        {
+            SetBusy(false);
+            SetStatus("账号文件无法读取，已锁定账号编辑和登录。原文件未改动。", Color.DarkRed);
+        }
     }
 
     private void BuildInterface()
@@ -175,7 +180,9 @@ internal sealed class MainForm : Form
         editor.SetColumnSpan(accountButtons, 3);
         Label localOnly = new Label
         {
-            Text = "凭据由 Windows DPAPI 加密，仅保存在本机。",
+            Text = accountsReadOnly
+                ? "账号库只读。请用原 Windows 用户登录，检查 %LOCALAPPDATA%\\PSSAutoLogin 下的 accounts.dat 后重启。"
+                : "凭据由 Windows DPAPI 加密，仅保存在本机。",
             Dock = DockStyle.Fill,
             ForeColor = Color.FromArgb(102, 112, 133),
             TextAlign = ContentAlignment.MiddleLeft
@@ -456,6 +463,7 @@ internal sealed class MainForm : Form
 
     private Account SaveCurrentAccount()
     {
+        if (accountsReadOnly) return null;
         string name = nameText.Text.Trim();
         string username = usernameText.Text.Trim();
         if (name.Length == 0) name = username;
@@ -465,47 +473,50 @@ internal sealed class MainForm : Form
             return null;
         }
 
-        Account account = SelectedAccount();
-        if (account == null)
+        Account selected = SelectedAccount();
+        Account account = new Account
         {
-            account = new Account { Id = Guid.NewGuid().ToString("N") };
-            accounts.Add(account);
-        }
-        account.Name = name;
-        account.Username = username;
-        account.Password = passwordText.Text;
-        try
-        {
-            Storage.SaveAccounts(accounts);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, "账号保存失败：" + ex.Message, "保存失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return null;
-        }
-        RefreshAccountList(account.Id);
+            Id = selected == null ? Guid.NewGuid().ToString("N") : selected.Id,
+            Name = name,
+            Username = username,
+            Password = passwordText.Text
+        };
+        List<Account> updated = new List<Account>(accounts);
+        if (selected == null) updated.Add(account);
+        else updated[updated.IndexOf(selected)] = account;
+        if (!TrySaveAccounts(updated, account.Id)) return null;
         SetStatus("账号已加密保存。", Color.DarkGreen);
         return account;
     }
 
     private void DeleteSelectedAccount()
     {
+        if (accountsReadOnly) return;
         Account account = SelectedAccount();
         if (account == null) return;
         DialogResult answer = MessageBox.Show(this, "确定删除“" + account.Name + "”及其本机凭据吗？",
             "确认删除", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         if (answer != DialogResult.Yes) return;
-        accounts.Remove(account);
+        List<Account> updated = new List<Account>(accounts);
+        updated.Remove(account);
+        if (TrySaveAccounts(updated, null)) SetStatus("账号已删除。", Color.DimGray);
+    }
+
+    private bool TrySaveAccounts(List<Account> updated, string selectId)
+    {
+        if (accountsReadOnly) return false;
         try
         {
-            Storage.SaveAccounts(accounts);
+            Storage.SaveAccounts(updated);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            MessageBox.Show(this, "账号删除后保存失败：" + ex.Message, "保存失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            SetStatus("保存失败，账号列表未更新。请检查文件权限和磁盘空间。", Color.DarkRed);
+            return false;
         }
-        RefreshAccountList(null);
-        SetStatus("账号已删除。", Color.DimGray);
+        accounts = updated;
+        RefreshAccountList(selectId);
+        return true;
     }
 
     private void SaveConfigFromInterface()
@@ -569,7 +580,7 @@ internal sealed class MainForm : Form
             activeCaptureButton.Text = "捕获位置";
             activeCaptureButton = null;
             foreach (Button button in captureButtons) button.Enabled = true;
-            loginButton.Enabled = true;
+            loginButton.Enabled = !accountsReadOnly;
         }
     }
 
@@ -615,15 +626,15 @@ internal sealed class MainForm : Form
 
     private void StartLogin()
     {
-        if (busy || captureTimer.Enabled) return;
+        if (busy || captureTimer.Enabled || accountsReadOnly) return;
         footer.Text = SafetyHelp;
-        Account account = SaveCurrentAccount();
-        if (account == null) return;
-        if (String.IsNullOrEmpty(account.Password))
+        if (String.IsNullOrEmpty(passwordText.Text))
         {
             MessageBox.Show(this, "游戏密码不能为空。", "无法登录", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
+        Account account = SaveCurrentAccount();
+        if (account == null) return;
         LoginStart start = (LoginStart)startPage.SelectedIndex;
         if (!useVisionCheck.Checked && (!config.AccountPoint.IsSet ||
             (start != LoginStart.Dialog && !config.LoginAsPoint.IsSet) ||
@@ -703,19 +714,20 @@ internal sealed class MainForm : Form
     private void SetBusy(bool value)
     {
         busy = value;
-        accountList.Enabled = !value;
-        nameText.Enabled = !value;
-        usernameText.Enabled = !value;
-        passwordText.Enabled = !value;
+        bool canEdit = !value && !accountsReadOnly;
+        accountList.Enabled = canEdit;
+        nameText.Enabled = canEdit;
+        usernameText.Enabled = canEdit;
+        passwordText.Enabled = canEdit;
         titleText.Enabled = !value;
-        showPasswordCheck.Enabled = !value;
+        showPasswordCheck.Enabled = canEdit;
         startPage.Enabled = !value;
         useVisionCheck.Enabled = !value;
         slowTypingCheck.Enabled = !value;
-        newButton.Enabled = !value;
-        saveButton.Enabled = !value;
-        deleteButton.Enabled = !value;
-        loginButton.Enabled = !value;
+        newButton.Enabled = canEdit;
+        saveButton.Enabled = canEdit;
+        deleteButton.Enabled = canEdit;
+        loginButton.Enabled = canEdit;
         detectButton.Enabled = !value;
         foreach (Button button in captureButtons) button.Enabled = !value;
     }
