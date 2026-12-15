@@ -19,6 +19,7 @@ internal sealed partial class MainForm : Form
     private readonly NotifyIcon tray = new NotifyIcon();
     private readonly ContextMenuStrip trayMenu = new ContextMenuStrip();
     private bool picking;
+    private bool restoringWindow;
     private readonly ConfigData config;
     private readonly ComboBox startPage = new ComboBox();
     private readonly CheckBox useVisionCheck = new CheckBox();
@@ -99,7 +100,7 @@ internal sealed partial class MainForm : Form
         Shown += delegate { tray.Visible = true; };
         Resize += delegate
         {
-            if (WindowState == FormWindowState.Minimized && tray.Visible)
+            if (!restoringWindow && WindowState == FormWindowState.Minimized && tray.Visible)
             {
                 showPasswordCheck.Checked = false;
                 Hide();
@@ -115,8 +116,15 @@ internal sealed partial class MainForm : Form
             NativeMethods.SetForegroundWindow(NativeMethods.GetLastActivePopup(Handle));
             return;
         }
-        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
-        Show();
+        // Windows can reapply the minimized state when a hidden form is shown.
+        restoringWindow = true;
+        try
+        {
+            Show();
+            if (WindowState == FormWindowState.Minimized || NativeMethods.IsIconic(Handle))
+                WindowState = FormWindowState.Normal;
+        }
+        finally { restoringWindow = false; }
         Activate();
     }
 
