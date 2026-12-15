@@ -534,14 +534,16 @@ internal sealed class MainForm : Form
 
     private void DetectWindow()
     {
-        IntPtr window = GameAutomation.FindGameWindow(titleText.Text.Trim());
+        IntPtr window = GameAutomation.FindGameWindow(titleText.Text.Trim(), true);
         if (window == IntPtr.Zero)
         {
             SetStatus("未找到匹配窗口，请确认 PSS 已打开并检查窗口标题。", Color.DarkRed);
             return;
         }
-        string actualTitle = NativeMethods.GetWindowTitle(window);
-        SetStatus("已找到窗口：" + actualTitle, Color.DarkGreen);
+        if (GameAutomation.GameProcessId(window) == 0)
+            SetStatus("仅标题匹配，无法确认是 PSS 主窗口。已禁止校准和输入。", Color.DarkOrange);
+        else
+            SetStatus("已确认 Pixel Starships.exe 主窗口。", Color.DarkGreen);
     }
 
     private void CaptureButtonClick(object sender, EventArgs e)
@@ -638,8 +640,6 @@ internal sealed class MainForm : Form
             MessageBox.Show(this, "游戏密码不能为空。", "无法登录", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        Account account = SaveCurrentAccount();
-        if (account == null) return;
         LoginStart start = (LoginStart)startPage.SelectedIndex;
         if (!useVisionCheck.Checked && (!config.AccountPoint.IsSet ||
             (start != LoginStart.Dialog && !config.LoginAsPoint.IsSet) ||
@@ -652,12 +652,15 @@ internal sealed class MainForm : Form
             MessageBox.Show(this, calibrationMessage, "尚未校准", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        if (GameAutomation.FindGameWindow(titleText.Text.Trim()) == IntPtr.Zero)
+        IntPtr window = GameAutomation.FindGameWindow(titleText.Text.Trim());
+        if (window == IntPtr.Zero)
         {
-            SetStatus("未找到 PSS 窗口，请先打开游戏并检查窗口标题。", Color.DarkRed);
+            SetStatus("未找到匹配的 PSS 主窗口，请检查游戏进程和窗口标题。", Color.DarkRed);
             return;
         }
 
+        Account account = SaveCurrentAccount();
+        if (account == null) return;
         try
         {
             SaveConfigFromInterface();
@@ -682,7 +685,7 @@ internal sealed class MainForm : Form
         {
             try
             {
-                LoginTiming timing = GameAutomation.Run(accountCopy, configCopy, start, delegate(string message)
+                LoginTiming timing = GameAutomation.Run(window, accountCopy, configCopy, start, delegate(string message)
                 {
                     BeginInvoke((Action)(delegate { SetStatus(message, Color.DarkBlue); }));
                 });

@@ -15,7 +15,26 @@ internal static class GameAutomation
     private const ushort KeyTab = 0x09;
     private const ushort KeyEnter = 0x0D;
 
-    public static IntPtr FindGameWindow(string titlePart)
+    public static uint GameProcessId(IntPtr window)
+    {
+        uint pid;
+        if (window == IntPtr.Zero || NativeMethods.GetWindowThreadProcessId(window, out pid) == 0)
+            return 0;
+        try
+        {
+            using (Process process = Process.GetProcessById((int)pid))
+            {
+                if (String.Equals(process.ProcessName, "Pixel Starships", StringComparison.OrdinalIgnoreCase)
+                    && process.MainWindowHandle == window) return pid;
+            }
+        }
+        catch (ArgumentException) { }
+        catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { }
+        return 0;
+    }
+
+    public static IntPtr FindGameWindow(string titlePart, bool allowTitleOnly = false)
     {
         if (String.IsNullOrWhiteSpace(titlePart)) return IntPtr.Zero;
         IntPtr found = IntPtr.Zero;
@@ -30,31 +49,18 @@ internal static class GameAutomation
             string title = NativeMethods.GetWindowTitle(window);
             if (title.IndexOf(titlePart, StringComparison.OrdinalIgnoreCase) < 0) return true;
             if (titleMatch == IntPtr.Zero) titleMatch = window;
-            try
-            {
-                using (Process process = Process.GetProcessById((int)windowProcessId))
-                {
-                    if (String.Equals(process.ProcessName, "Pixel Starships", StringComparison.OrdinalIgnoreCase))
-                    {
-                        found = window;
-                        return false;
-                    }
-                }
-            }
-            catch
-            {
-            }
-            return true;
+            if (GameProcessId(window) == 0) return true;
+            found = window;
+            return false;
         }, IntPtr.Zero);
-        return found != IntPtr.Zero ? found : titleMatch;
+        // Title-only matches are for the diagnostic button, never for calibration or input.
+        return found == IntPtr.Zero && allowTitleOnly ? titleMatch : found;
     }
 
-    public static LoginTiming Run(Account account, ConfigData config, LoginStart start, Action<string> report)
+    public static LoginTiming Run(IntPtr window, Account account, ConfigData config, LoginStart start, Action<string> report)
     {
         Stopwatch timer = Stopwatch.StartNew();
         LoginTiming timing = new LoginTiming();
-        IntPtr window = FindGameWindow(config.WindowTitle);
-        if (window == IntPtr.Zero) throw new InvalidOperationException("找不到游戏窗口。");
         IInputDriver input = new Win32InputDriver(window, config.UseSlowTyping);
         input.Activate(config.UseImageRecognition == true);
         timing.ActivationMs = timer.ElapsedMilliseconds;

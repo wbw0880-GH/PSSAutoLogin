@@ -16,10 +16,13 @@ internal sealed class Win32InputDriver : IInputDriver
 {
     private const ushort KeyEscape = 0x1B;
     private readonly IntPtr window;
+    private readonly uint processId;
     private readonly int characterIntervalMs;
 
     public Win32InputDriver(IntPtr window, bool useSlowTyping)
     {
+        processId = GameAutomation.GameProcessId(window);
+        if (processId == 0) throw new InvalidOperationException("无法确认 PSS 主窗口，已停止操作。");
         this.window = window;
         characterIntervalMs = useSlowTyping ? 45 : 20;
     }
@@ -46,6 +49,9 @@ internal sealed class Win32InputDriver : IInputDriver
 
     private bool IsReady()
     {
+        uint currentId;
+        if (NativeMethods.GetWindowThreadProcessId(window, out currentId) == 0 || currentId != processId)
+            throw new InvalidOperationException("游戏窗口已关闭或进程发生变化，已停止操作。");
         return NativeMethods.GetForegroundWindow() == window && !NativeMethods.IsIconic(window)
             && NativeMethods.IsWindowVisible(window);
     }
