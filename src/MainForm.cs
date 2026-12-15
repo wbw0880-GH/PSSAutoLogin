@@ -18,6 +18,7 @@ internal sealed partial class MainForm : Form
     private readonly Button backupButton = new Button();
     private readonly NotifyIcon tray = new NotifyIcon();
     private readonly ContextMenuStrip trayMenu = new ContextMenuStrip();
+    private bool picking;
     private readonly ConfigData config;
     private readonly ComboBox startPage = new ComboBox();
     private readonly CheckBox useVisionCheck = new CheckBox();
@@ -75,6 +76,7 @@ internal sealed partial class MainForm : Form
     {
         tray.Icon = SystemIcons.Application;
         tray.Text = "PSS 自动登录器";
+        trayMenu.Items.Add("快速切换账号", null, delegate { OpenQuickSwitch(); });
         trayMenu.Items.Add("打开登录器", null, delegate { ShowLauncher(); });
         trayMenu.Items.Add(new ToolStripSeparator());
         trayMenu.Items.Add("退出", null, delegate
@@ -89,7 +91,10 @@ internal sealed partial class MainForm : Form
             foreach (ToolStripItem item in trayMenu.Items) item.Enabled = !busy && !captureTimer.Enabled;
         };
         tray.ContextMenuStrip = trayMenu;
-        tray.DoubleClick += delegate { ShowLauncher(); };
+        tray.MouseDoubleClick += delegate(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left) ShowLauncher();
+        };
         Shown += delegate { tray.Visible = true; };
         Resize += delegate
         {
@@ -528,7 +533,39 @@ internal sealed partial class MainForm : Form
         Storage.SaveConfig(config);
     }
 
-    private void StartLogin()
+    private void OpenQuickSwitch()
+    {
+        if (busy || captureTimer.Enabled || dragging || loading || picking || Disposing || IsDisposed) return;
+        if (!NativeMethods.IsWindowEnabled(Handle)) return;
+        if (accountsReadOnly || accounts.Count == 0 || HasEdits())
+        {
+            ShowLauncher();
+            SetStatus(accountsReadOnly ? "账号库只读，请先检查备份。" : HasEdits() ?
+                "请先保存或撤销修改，再快速切换账号。" : "请先添加并保存账号。", Color.DarkOrange);
+            return;
+        }
+        showPasswordCheck.Checked = false;
+        picking = true;
+        try
+        {
+            string selected = editingAccount == null ? null : editingAccount.Id;
+            using (QuickSwitchForm picker = new QuickSwitchForm(accounts, selected, startPage))
+            {
+                if (picker.ShowDialog(this) != DialogResult.OK || picker.SelectedId == null) return;
+                string id = picker.SelectedId;
+                Account target = accounts.Find(delegate(Account item) { return item.Id == id; });
+                if (target == null || HasEdits()) return;
+                RefreshAccountList(id);
+                if (SelectedAccount() != target || editingAccount != target) return;
+                startPage.SelectedIndex = picker.StartPage;
+            }
+            StartLogin(true);
+            if (!busy) ShowLauncher();
+        }
+        finally { picking = false; }
+    }
+
+    private void StartLogin(bool quick = false)
     {
         if (busy || captureTimer.Enabled || accountsReadOnly) return;
         footer.Text = SafetyHelp;
@@ -577,6 +614,7 @@ internal sealed partial class MainForm : Form
         };
         ConfigData configCopy = config.Clone();
         SetBusy(true);
+        if (quick) Hide();
         SetStatus("正在自动登录，请勿操作鼠标键盘；按 Esc 可中止。", Color.DarkBlue);
         Thread worker = new Thread(delegate()
         {
@@ -600,6 +638,7 @@ internal sealed partial class MainForm : Form
                 BeginInvoke((Action)(delegate
                 {
                     SetBusy(false);
+                    if (quick) ShowLauncher();
                     SetStatus("已按 Esc 中止自动操作。", Color.DarkOrange);
                 }));
             }
@@ -608,6 +647,7 @@ internal sealed partial class MainForm : Form
                 BeginInvoke((Action)(delegate
                 {
                     SetBusy(false);
+                    if (quick) ShowLauncher();
                     SetStatus("自动登录失败：" + ex.Message, Color.DarkRed);
                 }));
             }
