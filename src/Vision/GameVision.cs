@@ -14,6 +14,13 @@ internal sealed class VisionMatch
     public PointSetting Point { get; set; }
 }
 
+internal sealed class StartMatch
+{
+    public LoginStart Page { get; set; }
+    public PointSetting Point { get; set; }
+    public double Score { get; set; }
+}
+
 internal sealed class GameVision : IDisposable
 {
     private readonly Dictionary<string, Mat> templates = new Dictionary<string, Mat>(StringComparer.OrdinalIgnoreCase);
@@ -23,6 +30,49 @@ internal sealed class GameVision : IDisposable
     public GameVision()
     {
         templateDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", "templates");
+    }
+
+    public StartMatch WaitForStart(IntPtr window, double threshold, int timeoutMs, Action checkReady)
+    {
+        Stopwatch timer = Stopwatch.StartNew();
+        Action checkStep = delegate
+        {
+            checkReady();
+            if (timer.ElapsedMilliseconds >= timeoutMs) throw StartTimeout();
+        };
+        while (timer.ElapsedMilliseconds < timeoutMs)
+        {
+            checkStep();
+            Rectangle client = GetClientBounds(window);
+            using (Bitmap bitmap = CaptureBitmap(client))
+            using (Mat frame = new Mat())
+            {
+                ConvertToGray(bitmap, frame);
+                // A dialog may leave the settings button and hammer visible behind it.
+                // Check higher-priority targets across the same frame before clicking anything.
+                StartMatch start = MatchStart(frame, client, "account", LoginStart.Dialog, checkStep)
+                    ?? MatchStart(frame, client, "login_as", LoginStart.Settings, checkStep)
+                    ?? MatchStart(frame, client, "hammer", LoginStart.Main, checkStep);
+                checkStep();
+                // A stricter user threshold must not turn a likely dialog into a background click.
+                if (start != null && start.Score >= threshold) return start;
+            }
+            long remaining = timeoutMs - timer.ElapsedMilliseconds;
+            if (remaining > 0) Thread.Sleep((int)Math.Min(100, remaining));
+        }
+        throw StartTimeout();
+    }
+
+    private static Exception StartTimeout()
+    {
+        return new InvalidOperationException("无法判断当前页面，已停止。请确认游戏可见，或手动选择起始页。");
+    }
+
+    private StartMatch MatchStart(Mat frame, Rectangle client, string name, LoginStart page, Action checkStep)
+    {
+        Rectangle area = new Rectangle(0, 0, client.Width, client.Height);
+        VisionMatch match = FindMatch(frame, GetTemplate(name), 0.88, area, client, checkStep);
+        return match.Found ? new StartMatch { Page = page, Point = match.Point, Score = match.Score } : null;
     }
 
     public VisionMatch WaitForMatch(IntPtr window, string templateName, double threshold, int timeoutMs, Action checkCancelled)
@@ -98,7 +148,8 @@ internal sealed class GameVision : IDisposable
         }
     }
 
-    private static VisionMatch FindMatch(Mat grayScreen, Mat template, double threshold, Rectangle area, Rectangle client)
+    private static VisionMatch FindMatch(Mat grayScreen, Mat template, double threshold, Rectangle area, Rectangle client,
+        Action checkReady = null)
     {
         VisionMatch best = new VisionMatch { Score = 0 };
         // The crop changes the origin, but not the game's scale or mouse coordinate space.
@@ -106,6 +157,7 @@ internal sealed class GameVision : IDisposable
         double[] factors = { 1.0, 0.925, 1.075, 0.85, 1.15 };
         foreach (double factor in factors)
         {
+            if (checkReady != null) checkReady();
             double scale = baseScale * factor;
             int width = Math.Max(8, (int)Math.Round(template.Width * scale));
             int height = Math.Max(8, (int)Math.Round(template.Height * scale));

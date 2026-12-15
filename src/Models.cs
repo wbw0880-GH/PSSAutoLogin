@@ -15,7 +15,8 @@ internal enum LoginStart
 {
     Main,
     Settings,
-    Dialog
+    Dialog,
+    Automatic
 }
 
 internal sealed class Account

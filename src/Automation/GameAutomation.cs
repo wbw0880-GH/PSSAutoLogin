@@ -59,74 +59,107 @@ internal static class GameAutomation
         input.Activate(config.UseImageRecognition == true);
         timing.ActivationMs = timer.ElapsedMilliseconds;
 
-        using (GameVision vision = config.UseImageRecognition == true ? new GameVision() : null)
+        PointSetting accountPoint;
+        if (config.UseImageRecognition == true)
         {
-            PointSetting accountPoint = config.AccountPoint;
-            if (start == LoginStart.Main)
+            using (GameVision vision = new GameVision())
             {
-                if (vision != null)
-                {
-                    report("正在识别主界面锤子图标…");
-                    VisionMatch hammer = vision.WaitForMatch(window, "hammer", config.MatchThreshold,
-                        Math.Min(2000, config.StepTimeoutMs), input.CheckReady);
-                    input.CheckReady();
-                    PointSetting settingsPoint = hammer.Found ? hammer.Point : config.SettingsPoint;
-                    if (settingsPoint == null || !settingsPoint.IsSet)
-                        throw VisionError(window, vision, "主界面锤子图标", hammer.Score);
-                    // The next template confirms the page transition after each navigation click.
-                    input.ClickPoint(settingsPoint, false);
-                }
-                else
-                {
-                    report("正在打开游戏设置…");
-                    input.ClickPoint(config.SettingsPoint, true);
-                    Thread.Sleep(550);
-                    input.CheckReady();
-                }
+                accountPoint = NavigateByImage(window, vision, input, config, start, report);
             }
-
-            if (start == LoginStart.Main || start == LoginStart.Settings)
-            {
-                PointSetting loginAsPoint = config.LoginAsPoint;
-                if (vision != null)
-                {
-                    report("正在等待设置页出现…");
-                    loginAsPoint = RequireMatch(window, vision, "login_as", "设置页“登录为”", config, input);
-                }
-                report("正在打开账号登录窗口…");
-                input.ClickPoint(loginAsPoint, vision == null);
-                if (vision == null)
-                {
-                    Thread.Sleep(650);
-                    input.CheckReady();
-                }
-            }
-
-            if (vision != null)
-            {
-                report("正在等待账号登录框出现…");
-                accountPoint = RequireMatch(window, vision, "account", "账号输入框", config, input);
-            }
-
-            long inputStart = timer.ElapsedMilliseconds;
-            timing.NavigationMs = inputStart - timing.ActivationMs;
-            report("正在输入游戏账号…");
-            input.ClickPoint(accountPoint, true);
-            input.SendText(account.Username);
-            Thread.Sleep(200);
-
-            report("正在切换到密码框…");
-            input.SendKey(KeyTab);
-            Thread.Sleep(300);
-
-            report("正在输入游戏密码…");
-            input.SendText(account.Password);
-
-            report("正在按回车登录…");
-            input.SendKey(KeyEnter);
-            timing.InputMs = timer.ElapsedMilliseconds - inputStart;
-            return timing;
         }
+        else
+        {
+            accountPoint = NavigateByCoordinates(input, config, start, report);
+        }
+
+        long inputStart = timer.ElapsedMilliseconds;
+        timing.NavigationMs = inputStart - timing.ActivationMs;
+        report("正在输入游戏账号…");
+        input.ClickPoint(accountPoint, true);
+        input.SendText(account.Username);
+        Thread.Sleep(200);
+
+        report("正在切换到密码框…");
+        input.SendKey(KeyTab);
+        Thread.Sleep(300);
+
+        report("正在输入游戏密码…");
+        input.SendText(account.Password);
+
+        report("正在按回车登录…");
+        input.SendKey(KeyEnter);
+        timing.InputMs = timer.ElapsedMilliseconds - inputStart;
+        return timing;
+    }
+
+    private static PointSetting NavigateByImage(IntPtr window, GameVision vision, IInputDriver input,
+        ConfigData config, LoginStart start, Action<string> report)
+    {
+        PointSetting target = null;
+        if (start == LoginStart.Automatic)
+        {
+            report("正在判断当前游戏页面…");
+            StartMatch detected = vision.WaitForStart(window, config.MatchThreshold, config.StepTimeoutMs, input.CheckReady);
+            start = detected.Page;
+            target = detected.Point;
+        }
+
+        if (start == LoginStart.Main)
+        {
+            if (target == null)
+            {
+                report("正在识别主界面锤子图标…");
+                VisionMatch hammer = vision.WaitForMatch(window, "hammer", config.MatchThreshold,
+                    Math.Min(2000, config.StepTimeoutMs), input.CheckReady);
+                input.CheckReady();
+                target = hammer.Found ? hammer.Point : config.SettingsPoint;
+                if (target == null || !target.IsSet)
+                    throw VisionError(window, vision, "主界面锤子图标", hammer.Score);
+            }
+            report("正在打开游戏设置…");
+            input.ClickPoint(target, false);
+            // A match belongs to one frame only. Confirm every subsequent page afresh.
+            target = null;
+            start = LoginStart.Settings;
+        }
+
+        if (start == LoginStart.Settings)
+        {
+            if (target == null)
+            {
+                report("正在等待设置页出现…");
+                target = RequireMatch(window, vision, "login_as", "设置页“登录为”", config, input);
+            }
+            report("正在打开账号登录窗口…");
+            input.ClickPoint(target, false);
+            target = null;
+        }
+
+        if (target != null) return target;
+        report("正在等待账号登录框出现…");
+        return RequireMatch(window, vision, "account", "账号输入框", config, input);
+    }
+
+    private static PointSetting NavigateByCoordinates(IInputDriver input, ConfigData config,
+        LoginStart start, Action<string> report)
+    {
+        if (start == LoginStart.Automatic)
+            throw new InvalidOperationException("自动判断起始页需要开启图像识别。");
+        if (start == LoginStart.Main)
+        {
+            report("正在打开游戏设置…");
+            input.ClickPoint(config.SettingsPoint, true);
+            Thread.Sleep(550);
+            input.CheckReady();
+        }
+        if (start != LoginStart.Dialog)
+        {
+            report("正在打开账号登录窗口…");
+            input.ClickPoint(config.LoginAsPoint, true);
+            Thread.Sleep(650);
+            input.CheckReady();
+        }
+        return config.AccountPoint;
     }
 
     private static PointSetting RequireMatch(IntPtr window, GameVision vision, string templateName,

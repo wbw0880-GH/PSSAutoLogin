@@ -303,6 +303,19 @@ internal sealed class MainForm : Form
         saveButton.Click += delegate { SaveCurrentAccount(); };
         deleteButton.Click += delegate { DeleteSelectedAccount(); };
         showPasswordCheck.CheckedChanged += delegate { passwordText.UseSystemPasswordChar = !showPasswordCheck.Checked; };
+        useVisionCheck.CheckedChanged += delegate
+        {
+            if (useVisionCheck.Checked)
+            {
+                startPage.Items.Add("自动判断");
+            }
+            else
+            {
+                if (startPage.SelectedIndex == (int)LoginStart.Automatic)
+                    startPage.SelectedIndex = (int)LoginStart.Main;
+                startPage.Items.RemoveAt((int)LoginStart.Automatic);
+            }
+        };
         loginButton.Click += delegate { StartLogin(); };
         detectButton.Click += delegate { DetectWindow(); };
         captureTimer.Tick += CaptureTimerTick;
@@ -603,7 +616,7 @@ internal sealed class MainForm : Form
         }
         if (GameAutomation.FindGameWindow(titleText.Text.Trim()) == IntPtr.Zero)
         {
-            SetStatus("未找到 PSS 窗口，请先打开游戏并停留在登录界面。", Color.DarkRed);
+            SetStatus("未找到 PSS 窗口，请先打开游戏并检查窗口标题。", Color.DarkRed);
             return;
         }
 
