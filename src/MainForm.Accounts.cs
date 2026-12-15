@@ -22,6 +22,11 @@ internal sealed partial class MainForm
     private readonly ComboBox groupFilter = new ComboBox();
     private readonly CheckBox favoritesOnly = new CheckBox();
     private readonly Label accountCount = new Label();
+    private readonly Button moveUp = new Button();
+    private readonly Button moveDown = new Button();
+    private Account dragSource;
+    private Point dragOrigin;
+    private bool dragging;
     private Account editingAccount;
     private string lastSearch = String.Empty;
     private int lastGroup;
@@ -37,6 +42,13 @@ internal sealed partial class MainForm
         searchText.TextChanged += FilterChanged;
         favoritesOnly.CheckedChanged += FilterChanged;
         groupFilter.SelectedIndexChanged += FilterChanged;
+        moveUp.Click += delegate { MoveAccount(SelectedAccount(), accountList.SelectedIndex - 1); };
+        moveDown.Click += delegate { MoveAccount(SelectedAccount(), accountList.SelectedIndex + 1); };
+        accountList.MouseDown += AccountMouseDown;
+        accountList.MouseMove += AccountMouseMove;
+        accountList.MouseUp += delegate { dragSource = null; };
+        accountList.DragOver += AccountDragOver;
+        accountList.DragDrop += AccountDrop;
         showPasswordCheck.CheckedChanged += delegate { passwordText.UseSystemPasswordChar = !showPasswordCheck.Checked; };
     }
 
@@ -74,6 +86,7 @@ internal sealed partial class MainForm
         filters.Controls.Add(favoritesOnly, 1, 0);
         accountTools.Controls.Add(filters, 0, 1);
         accountList.AccessibleName = "账号列表";
+        accountList.AllowDrop = true;
         accountList.Dock = DockStyle.Fill;
         accountList.HorizontalScrollbar = true;
         accountList.IntegralHeight = false;
@@ -81,7 +94,21 @@ internal sealed partial class MainForm
         accountCount.Dock = DockStyle.Fill;
         accountCount.TextAlign = ContentAlignment.MiddleLeft;
         accountCount.ForeColor = Color.FromArgb(71, 84, 103);
-        accountTools.Controls.Add(accountCount, 0, 3);
+        TableLayoutPanel order = CreateTable(3, 1);
+        order.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        order.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 55));
+        order.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 55));
+        order.Controls.Add(accountCount, 0, 0);
+        moveUp.Text = "上移";
+        moveDown.Text = "下移";
+        foreach (Button button in new[] { moveUp, moveDown })
+        {
+            StyleSecondaryButton(button);
+            button.Dock = DockStyle.Fill;
+        }
+        order.Controls.Add(moveUp, 1, 0);
+        order.Controls.Add(moveDown, 2, 0);
+        accountTools.Controls.Add(order, 0, 3);
 
         TableLayoutPanel editor = CreateTable(3, 7);
         editor.BackColor = Color.White;
@@ -146,7 +173,7 @@ internal sealed partial class MainForm
         {
             Text = accountsReadOnly
                 ? "账号库只读。请用原 Windows 用户检查 %LOCALAPPDATA%\\PSSAutoLogin 下的 accounts.dat 和 accounts.dat.bak，恢复后重启。"
-                : "分组可直接输入，留空表示未分组。搜索支持名称、分组和备注。账号资料在本机加密保存。",
+                : "搜索名称、分组或备注，拖动账号可排序。输入新分组后保存即可创建，留空为未分组。",
             Dock = DockStyle.Fill,
             ForeColor = Color.FromArgb(102, 112, 133),
             TextAlign = ContentAlignment.MiddleLeft
@@ -240,7 +267,7 @@ internal sealed partial class MainForm
             }
             if (selectedIndex < 0 && accountList.Items.Count != 0) selectedIndex = 0;
             accountList.SelectedIndex = selectedIndex;
-            accountCount.Text = String.Format("{0} / {1} 个账号", accountList.Items.Count, accounts.Count);
+            accountCount.Text = String.Format("{0} / {1}", accountList.Items.Count, accounts.Count);
         }
         finally
         {
@@ -255,6 +282,90 @@ internal sealed partial class MainForm
     private Account SelectedAccount()
     {
         return accountList.SelectedItem as Account;
+    }
+
+    private int AccountAt(Point point)
+    {
+        int index = accountList.IndexFromPoint(point);
+        return index >= 0 && accountList.GetItemRectangle(index).Contains(point) ? index : -1;
+    }
+
+    private void AccountMouseDown(object sender, MouseEventArgs e)
+    {
+        dragSource = null;
+        int index = AccountAt(e.Location);
+        if (e.Button != MouseButtons.Left || e.Clicks != 1 || index < 0 || busy || accountsReadOnly) return;
+        dragOrigin = e.Location;
+        dragSource = (Account)accountList.Items[index];
+    }
+
+    private void AccountMouseMove(object sender, MouseEventArgs e)
+    {
+        if (dragSource == null || dragging || e.Button != MouseButtons.Left || busy || captureTimer.Enabled) return;
+        Size size = SystemInformation.DragSize;
+        Rectangle threshold = new Rectangle(dragOrigin.X - size.Width / 2, dragOrigin.Y - size.Height / 2,
+            size.Width, size.Height);
+        if (threshold.Contains(e.Location)) return;
+        if (HasEdits())
+        {
+            dragSource = null;
+            SetStatus("请先保存或撤销修改，再拖动排序。", Color.DarkOrange);
+            return;
+        }
+        dragging = true;
+        try
+        {
+            // Keep the account and all its fields inside this form, including during OLE drag.
+            accountList.DoDragDrop(new DataObject("PSSAutoLogin.Reorder", "move"), DragDropEffects.Move);
+        }
+        finally
+        {
+            dragging = false;
+            dragSource = null;
+        }
+    }
+
+    private void AccountDragOver(object sender, DragEventArgs e)
+    {
+        e.Effect = DragDropEffects.None;
+        if (!dragging || dragSource == null) return;
+        Point point = accountList.PointToClient(new Point(e.X, e.Y));
+        if (AccountAt(point) < 0) return;
+        if (point.Y < 8 && accountList.TopIndex > 0) accountList.TopIndex--;
+        if (point.Y > accountList.ClientSize.Height - 8 && accountList.TopIndex < accountList.Items.Count - 1)
+            accountList.TopIndex++;
+        e.Effect = DragDropEffects.Move;
+    }
+
+    private void AccountDrop(object sender, DragEventArgs e)
+    {
+        if (!dragging || dragSource == null) return;
+        int target = AccountAt(accountList.PointToClient(new Point(e.X, e.Y)));
+        MoveAccount(dragSource, target);
+    }
+
+    private void MoveAccount(Account source, int target)
+    {
+        if (source == null || busy || accountsReadOnly || captureTimer.Enabled) return;
+        int from = accountList.Items.IndexOf(source);
+        if (from < 0 || from == target || target < 0 || target >= accountList.Items.Count) return;
+        if (HasEdits())
+        {
+            SetStatus("请先保存或撤销修改，再调整排序。", Color.DarkOrange);
+            return;
+        }
+
+        // Permute only the visible slots. Hidden accounts retain their absolute positions.
+        List<Account> visible = new List<Account>();
+        foreach (Account item in accountList.Items) visible.Add(item);
+        visible.RemoveAt(from);
+        visible.Insert(target, source);
+        List<Account> updated = new List<Account>(accounts);
+        int next = 0;
+        for (int i = 0; i < accounts.Count; i++)
+            if (MatchesFilter(accounts[i])) updated[i] = visible[next++];
+        if (TrySaveAccounts(updated, source.Id))
+            SetStatus("账号顺序已保存。", Color.DarkGreen);
     }
 
     private bool HasEdits()
