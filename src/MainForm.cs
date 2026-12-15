@@ -64,6 +64,7 @@ internal sealed partial class MainForm : Form
         BindEvents();
         LoadConfigIntoInterface();
         InitializeTray();
+        InitializeShortcut();
         if (accountsReadOnly)
         {
             SetBusy(false);
@@ -185,12 +186,12 @@ internal sealed partial class MainForm : Form
 
         BuildAccountPage(accountPage);
 
-        TableLayoutPanel configLayout = CreateTable(3, 7);
+        TableLayoutPanel configLayout = CreateTable(3, 8);
         configLayout.BackColor = Color.White;
         configLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
         configLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         configLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 94));
-        for (int i = 0; i < 6; i++) configLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        for (int i = 0; i < 7; i++) configLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 35));
         configLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         settingsPage.Controls.Add(configLayout);
 
@@ -231,14 +232,17 @@ internal sealed partial class MainForm : Form
         configLayout.Controls.Add(MakeLabel("快捷操作"), 0, 5);
         configLayout.Controls.Add(doubleClickLogin, 1, 5);
         configLayout.SetColumnSpan(doubleClickLogin, 2);
+        configLayout.Controls.Add(MakeLabel("快速切换热键"), 0, 6);
+        configLayout.Controls.Add(shortcut, 1, 6);
+        configLayout.Controls.Add(shortcutStatus, 2, 6);
         Label calibrationHelp = new Label
         {
-            Text = "捕获后 3 秒内将鼠标悬停到目标中心，无需点击。",
+            Text = "捕获后 3 秒内悬停到目标中心。最小化收至托盘，右键托盘图标可快速切换账号。",
             Dock = DockStyle.Fill,
             ForeColor = Color.FromArgb(102, 112, 133),
             TextAlign = ContentAlignment.MiddleLeft
         };
-        configLayout.Controls.Add(calibrationHelp, 0, 6);
+        configLayout.Controls.Add(calibrationHelp, 0, 7);
         configLayout.SetColumnSpan(calibrationHelp, 3);
 
         FlowLayoutPanel options = new FlowLayoutPanel
@@ -421,6 +425,7 @@ internal sealed partial class MainForm : Form
         config.UseImageRecognition = useVisionCheck.Checked;
         config.UseSlowTyping = slowTypingCheck.Checked;
         config.DoubleClickLogin = doubleClickLogin.Checked;
+        config.SwitchShortcut = shortcut.Text;
         if (!accountsReadOnly)
             Storage.RememberSelection(config, new ViewSelection
             {
@@ -660,6 +665,7 @@ internal sealed partial class MainForm : Form
     {
         busy = value;
         backupButton.Enabled = !value && !captureTimer.Enabled;
+        shortcut.Enabled = !value;
         bool canEdit = !value && !accountsReadOnly;
         accountTools.Enabled = canEdit;
         groupText.Enabled = canEdit;

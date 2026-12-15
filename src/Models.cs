@@ -97,6 +97,7 @@ internal sealed class ViewSelection
 internal sealed class ConfigData
 {
     [DataMember] public string SelectionCipher { get; set; }
+    [DataMember] public string SwitchShortcut { get; set; }
     [DataMember] public string WindowTitle { get; set; }
     [DataMember] public PointSetting SettingsPoint { get; set; }
     [DataMember] public PointSetting LoginAsPoint { get; set; }
