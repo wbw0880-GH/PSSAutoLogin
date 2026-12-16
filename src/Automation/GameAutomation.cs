@@ -81,21 +81,29 @@ internal static class GameAutomation
         long inputStart = timer.ElapsedMilliseconds;
         timing.NavigationMs = inputStart - timing.ActivationMs;
         report("正在输入游戏账号…");
-        input.ClickPoint(accountPoint, true);
-        input.SendText(account.Username);
-        Thread.Sleep(200);
-
-        report("正在切换到密码框…");
-        input.SendKey(KeyTab);
-        Thread.Sleep(300);
-
-        report("正在输入游戏密码…");
-        input.SendText(account.Password);
+        EnterFields(window, input, account, accountPoint, config.UseImageRecognition == true, report);
 
         report("正在按回车登录…");
         input.SendKey(KeyEnter);
         timing.InputMs = timer.ElapsedMilliseconds - inputStart;
         return timing;
+    }
+
+    internal static void EnterFields(IntPtr window, IInputDriver input, Account account, PointSetting accountPoint,
+        bool visual, Action<string> report)
+    {
+        input.ClickPoint(accountPoint, !visual);
+        if (visual) FieldFocus.Wait(window, accountPoint, false, input.CheckReady);
+        input.SendText(account.Username);
+        Thread.Sleep(200);
+
+        report("正在切换到密码框…");
+        input.SendKey(KeyTab);
+        if (visual) FieldFocus.Wait(window, accountPoint, true, input.CheckReady);
+        else Thread.Sleep(300);
+
+        report("正在输入游戏密码…");
+        input.SendText(account.Password);
     }
 
     private static PointSetting NavigateByImage(IntPtr window, GameVision vision, IInputDriver input,

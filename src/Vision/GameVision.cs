@@ -178,6 +178,7 @@ internal sealed class GameVision : IDisposable
                 best.Score = maxValue;
                 best.Point = new PointSetting
                 {
+                    Scale = scale,
                     IsSet = true,
                     X = (area.X + maxLocation.X + width / 2.0) / client.Width,
                     Y = (area.Y + maxLocation.Y + height / 2.0) / client.Height
@@ -219,7 +220,7 @@ internal sealed class GameVision : IDisposable
         }
     }
 
-    private static Rectangle GetClientBounds(IntPtr window)
+    internal static Rectangle GetClientBounds(IntPtr window)
     {
         NativeMethods.RECT client;
         if (!NativeMethods.GetClientRect(window, out client)) throw new InvalidOperationException("无法读取游戏窗口大小。");
@@ -231,7 +232,7 @@ internal sealed class GameVision : IDisposable
         return new Rectangle(origin.X, origin.Y, width, height);
     }
 
-    private static Bitmap CaptureBitmap(Rectangle bounds)
+    internal static Bitmap CaptureBitmap(Rectangle bounds)
     {
         Bitmap bitmap = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format24bppRgb);
         try

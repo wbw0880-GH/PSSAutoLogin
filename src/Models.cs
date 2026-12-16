@@ -74,6 +74,7 @@ internal sealed class AccountFile
 [DataContract]
 internal sealed class PointSetting
 {
+    internal double Scale;
     [DataMember] public bool IsSet { get; set; }
     [DataMember] public double X { get; set; }
     [DataMember] public double Y { get; set; }
