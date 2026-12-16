@@ -59,7 +59,7 @@ internal sealed partial class MainForm
     {
         TableLayoutPanel accountLayout = CreateTable(2, 1);
         accountLayout.BackColor = Color.White;
-        accountLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 222));
+        accountLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 246));
         accountLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         accountPage.Controls.Add(accountLayout);
         accountTools.Margin = new Padding(0, 0, 14, 0);

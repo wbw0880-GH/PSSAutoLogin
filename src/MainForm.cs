@@ -49,8 +49,8 @@ internal sealed partial class MainForm : Form
         Text = "PSS 自动登录器 v" + Application.ProductVersion;
         Font = new Font("Microsoft YaHei UI", 9F);
         BackColor = Color.FromArgb(245, 247, 250);
-        ClientSize = new Size(632, 586);
-        MinimumSize = new Size(620, 610);
+        ClientSize = new Size(692, 612);
+        MinimumSize = new Size(666, 638);
         StartPosition = FormStartPosition.CenterScreen;
 
         try
@@ -154,8 +154,9 @@ internal sealed partial class MainForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
         Controls.Add(root);
 
-        TableLayoutPanel header = CreateTable(4, 1);
+        TableLayoutPanel header = CreateTable(5, 1);
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 70));
@@ -184,9 +185,15 @@ internal sealed partial class MainForm : Form
         toolsButton.Anchor = AnchorStyles.Right;
         StyleSecondaryButton(toolsButton);
         toolsButton.Click += delegate { OpenVisionTools(); };
-        header.Controls.Add(toolsButton, 1, 0);
-        header.Controls.Add(backupButton, 2, 0);
-        header.Controls.Add(version, 3, 0);
+        quickButton.Text = "快速切换";
+        quickButton.Size = new Size(104, 30);
+        quickButton.Anchor = AnchorStyles.Right;
+        StyleSecondaryButton(quickButton);
+        quickButton.Click += delegate { OpenQuickSwitch(); };
+        header.Controls.Add(quickButton, 1, 0);
+        header.Controls.Add(toolsButton, 2, 0);
+        header.Controls.Add(backupButton, 3, 0);
+        header.Controls.Add(version, 4, 0);
         root.Controls.Add(header, 0, 0);
 
         tabs.Dock = DockStyle.Fill;
@@ -203,6 +210,7 @@ internal sealed partial class MainForm : Form
         root.Controls.Add(tabs, 0, 1);
 
         BuildAccountPage(accountPage);
+        BuildManagementPage();
 
         TableLayoutPanel configLayout = CreateTable(3, 8);
         configLayout.BackColor = Color.White;
@@ -701,6 +709,9 @@ internal sealed partial class MainForm : Form
         toolsButton.Enabled = !value && !captureTimer.Enabled;
         shortcut.Enabled = !value;
         bool canEdit = !value && !accountsReadOnly;
+        quickButton.Enabled = canEdit;
+        exportButton.Enabled = canEdit;
+        importButton.Enabled = canEdit;
         accountTools.Enabled = canEdit;
         groupText.Enabled = canEdit;
         noteText.Enabled = canEdit;
