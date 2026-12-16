@@ -719,6 +719,7 @@ internal sealed partial class MainForm : Form
         newButton.Enabled = canEdit;
         saveButton.Enabled = canEdit;
         deleteButton.Enabled = canEdit;
+        batchButton.Enabled = canEdit;
         loginButton.Enabled = canEdit;
         detectButton.Enabled = !value;
         foreach (Button button in captureButtons) button.Enabled = !value;

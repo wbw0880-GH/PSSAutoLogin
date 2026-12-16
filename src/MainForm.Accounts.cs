@@ -163,10 +163,14 @@ internal sealed partial class MainForm
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false
         };
-        foreach (Button button in new[] { newButton, saveButton, revertButton, deleteButton })
+        Button batch = new Button { Text = "批量" };
+        batch.Click += delegate { ManageSelection(null); };
+        batch.Enabled = !accountsReadOnly;
+        batchButton = batch;
+        foreach (Button button in new[] { newButton, saveButton, revertButton, batch, deleteButton })
         {
             StyleSecondaryButton(button);
-            button.Size = new Size(64, 30);
+            button.Size = new Size(55, 30);
             button.Margin = new Padding(0, 6, 6, 0);
             accountButtons.Controls.Add(button);
         }

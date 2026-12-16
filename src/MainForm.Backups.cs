@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 internal sealed partial class MainForm
 {
-    private enum BackupAction { Create, Delete, RestorePrevious, RestoreManual }
+    private enum BackupAction { Create, Delete, RestorePrevious, RestoreManual, SelectPrevious, SelectManual }
 
     private static Storage.BackupInfo GetBackupInfo(bool manual)
     {
@@ -98,6 +98,19 @@ internal sealed partial class MainForm
         Button close = new Button { Text = "关闭", DialogResult = DialogResult.Cancel,
             Dock = DockStyle.Fill, Margin = new Padding(4, 6, 0, 6) };
         StyleSecondaryButton(close);
+        FlowLayoutPanel select = new FlowLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        Button partialAuto = BackupCommand(dialog, "从自动备份选取", BackupAction.SelectPrevious,
+            !accountsReadOnly && previous != null && previous.Count > 0);
+        Button partialManual = BackupCommand(dialog, "从手动备份选取", BackupAction.SelectManual,
+            !accountsReadOnly && manual != null && manual.Count > 0);
+        foreach (Button b in new[] { partialAuto, partialManual })
+        {
+            b.Dock = DockStyle.None;
+            b.Size = new Size(148, 32);
+            select.Controls.Add(b);
+        }
+        table.Controls.Add(select, 0, 5);
+        table.SetColumnSpan(select, 2);
         table.Controls.Add(close, 2, 5);
         dialog.CancelButton = close;
         return dialog;
@@ -119,6 +132,11 @@ internal sealed partial class MainForm
         {
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             action = (BackupAction)dialog.Tag;
+        }
+        if (action == BackupAction.SelectPrevious || action == BackupAction.SelectManual)
+        {
+            ManageSelection(action == BackupAction.SelectPrevious ? previous : manual);
+            return;
         }
         Storage.BackupInfo info = action == BackupAction.RestorePrevious ? previous : manual;
         string question;

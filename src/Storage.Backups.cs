@@ -75,6 +75,35 @@ internal static partial class Storage
         }
     }
 
+    public static List<Account> PreviewAccounts(BackupInfo info)
+    {
+        if (!accountsLoaded || info == null || info.Count == 0) throw new InvalidOperationException();
+        return DecodeBackup(ReadConfirmedBackup(info), info.Manual);
+    }
+
+    public static List<Account> RestoreSelected(BackupInfo info, HashSet<string> ids)
+    {
+        if (!accountsLoaded || ids.Count == 0) throw new InvalidOperationException();
+        using (LockAccountFiles())
+        {
+            byte[] current = ReadUnchangedAccounts();
+            List<Account> updated = DecodeAccounts(Deserialize<AccountFile>(current));
+            int found = 0;
+            foreach (Account item in PreviewAccounts(info))
+            {
+                if (!ids.Contains(item.Id)) continue;
+                if (Account.Duplicate(updated, item)) throw new InvalidDataException();
+                int at = updated.FindIndex(delegate(Account a) { return a.Id == item.Id; });
+                if (at < 0) updated.Add(item);
+                else updated[at] = item;
+                found++;
+            }
+            if (found != ids.Count) throw new InvalidOperationException();
+            SaveAccountsLocked(updated, current);
+            return updated;
+        }
+    }
+
     public static List<Account> RestoreAccounts(BackupInfo info)
     {
         if (!CanRestoreAccounts || info.Revision == null || info.Count == 0)
