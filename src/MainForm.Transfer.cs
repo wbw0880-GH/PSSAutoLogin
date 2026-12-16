@@ -14,12 +14,13 @@ internal sealed partial class MainForm
     {
         TabPage page = new TabPage("应用与迁移") { BackColor = Color.White, Padding = new Padding(14) };
         tabs.Controls.Add(page);
-        TableLayoutPanel table = CreateTable(2, 6);
+        TableLayoutPanel table = CreateTable(2, 7);
         page.Controls.Add(table);
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         foreach (int height in new[] { 32, 48, 46, 40, 60, 46 })
             table.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+        table.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Label heading = MakeLabel("启动与更新");
         Label transfer = MakeLabel("跨电脑迁移");
         foreach (Label title in new[] { heading, transfer })
@@ -46,6 +47,9 @@ internal sealed partial class MainForm
         }
         table.Controls.Add(exportButton, 0, 5);
         table.Controls.Add(importButton, 1, 5);
+        Label retention = MakeLabel("仅在本机回退时，请使用右上角的“备份与恢复”。迁移口令无法找回。");
+        table.Controls.Add(retention, 0, 6);
+        table.SetColumnSpan(retention, 2);
         exportButton.Click += delegate { TransferAccounts(true); };
         importButton.Click += delegate { TransferAccounts(false); };
     }
@@ -76,10 +80,12 @@ internal sealed partial class MainForm
             {
                 bool valid = first.TextLength >= 12 && !String.IsNullOrWhiteSpace(first.Text);
                 ok.Enabled = valid && (!export || first.Text == second.Text);
+                ok.BackColor = ok.Enabled ? Color.FromArgb(37, 99, 235) : Color.FromArgb(234, 236, 240);
                 error.Text = !valid ? "口令至少需要 12 个字符。" : ok.Enabled ? "" : "两次输入的口令不一致。";
             };
             first.TextChanged += validate;
             second.TextChanged += validate;
+            ok.BackColor = Color.FromArgb(234, 236, 240);
             dialog.Controls.AddRange(new Control[] { hint, first, second,
                 new Label { Text = "迁移口令", Location = new Point(18, 75) },
                 new Label { Text = "再次输入", Location = new Point(18, 118), Visible = export },
