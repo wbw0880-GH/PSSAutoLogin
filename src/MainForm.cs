@@ -14,6 +14,7 @@ using System.Windows.Forms;
 internal sealed partial class MainForm : Form
 {
     private List<Account> accounts;
+    private readonly List<string> recent = new List<string>();
     private bool accountsReadOnly;
     private readonly Button backupButton = new Button();
     private readonly NotifyIcon tray = new NotifyIcon();
@@ -421,6 +422,10 @@ internal sealed partial class MainForm : Form
         slowTypingCheck.Checked = config.UseSlowTyping;
         doubleClickLogin.Checked = config.DoubleClickLogin;
         ViewSelection selection = Storage.LoadSelection(config);
+        if (selection.Recent != null)
+            foreach (string id in selection.Recent)
+                if (recent.Count < 8 && !recent.Contains(id) && accounts.Exists(delegate(Account a) { return a.Id == id; }))
+                    recent.Add(id);
         if (selection.StartPage >= 0 && selection.StartPage < startPage.Items.Count)
             startPage.SelectedIndex = selection.StartPage;
         RefreshAccountList(selection.AccountId, false, selection);
@@ -447,6 +452,7 @@ internal sealed partial class MainForm : Form
             Storage.RememberSelection(config, new ViewSelection
             {
                 AccountId = editingAccount == null ? null : editingAccount.Id,
+                Recent = recent.FindAll(delegate(string id) { return accounts.Exists(delegate(Account a) { return a.Id == id; }); }),
                 Group = CurrentGroup(),
                 FavoritesOnly = favoritesOnly.Checked,
                 StartPage = startPage.SelectedIndex
@@ -574,7 +580,7 @@ internal sealed partial class MainForm : Form
         try
         {
             string selected = editingAccount == null ? null : editingAccount.Id;
-            using (QuickSwitchForm picker = new QuickSwitchForm(accounts, selected, startPage))
+            using (QuickSwitchForm picker = new QuickSwitchForm(accounts, selected, startPage, recent))
             {
                 if (picker.ShowDialog(this) != DialogResult.OK || picker.SelectedId == null) return;
                 string id = picker.SelectedId;
@@ -658,6 +664,11 @@ internal sealed partial class MainForm : Form
                         tray.ShowBalloonTip(3000, "PSS 自动登录", timing.Result, ToolTipIcon.Warning);
                     footer.Text = String.Format("窗口激活 {0} ms  ·  界面定位 {1} ms  ·  输入与提交 {2} ms",
                         timing.ActivationMs, timing.NavigationMs, timing.InputMs);
+                    recent.Remove(accountCopy.Id);
+                    recent.Insert(0, accountCopy.Id);
+                    if (recent.Count > 8) recent.RemoveAt(8);
+                    try { SaveConfigFromInterface(); }
+                    catch { footer.Text = "最近使用记录未保存。"; }
                 }));
             }
             catch (OperationCanceledException)

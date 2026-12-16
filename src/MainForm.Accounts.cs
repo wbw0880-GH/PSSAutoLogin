@@ -471,6 +471,12 @@ internal sealed partial class MainForm
             MessageBox.Show(this, "游戏账号不能为空。", "无法保存", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return null;
         }
+        if ((editingAccount == null || !String.Equals(editingAccount.Username, account.Username,
+            StringComparison.OrdinalIgnoreCase)) && Account.Duplicate(accounts, account))
+        {
+            MessageBox.Show(this, "此游戏账号已存在，请编辑原记录。", "重复账号", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return null;
+        }
         if (forLogin && editingAccount != null && !editingAccount.HasSameContent(account))
         {
             DialogResult answer = MessageBox.Show(this,

@@ -10,11 +10,12 @@ internal sealed class QuickSwitchForm : Form
     {
         public string Id, Name, Group;
         public int Number;
+        public int Rank;
         public bool Favorite;
 
         public override string ToString()
         {
-            return String.Format("{0:00}   {1}{2}   ·   {3}", Number, Favorite ? "★ " : "",
+            return (Rank >= 0 ? "最近  " : "") + String.Format("{0:00}   {1}{2}   ·   {3}", Number, Favorite ? "★ " : "",
                 Name, Group.Length == 0 ? "未分组" : Group);
         }
     }
@@ -44,7 +45,7 @@ internal sealed class QuickSwitchForm : Form
         return end < 4 ? "未命名账号" : account.Username.Substring(0, 1) + "***" + account.Username[end - 1];
     }
 
-    public QuickSwitchForm(List<Account> accounts, string selected, ComboBox startPage)
+    public QuickSwitchForm(List<Account> accounts, string selected, ComboBox startPage, List<string> recent)
     {
         Text = "PSS 快速切换";
         Font = new Font("Microsoft YaHei UI", 9F);
@@ -55,7 +56,13 @@ internal sealed class QuickSwitchForm : Form
         BackColor = Color.White;
         foreach (Account account in accounts)
             rows.Add(new Row { Id = account.Id, Name = DisplayName(account), Group = account.Details.Group,
-                Favorite = account.Details.Favorite, Number = rows.Count + 1 });
+                Favorite = account.Details.Favorite, Number = rows.Count + 1, Rank = recent.IndexOf(account.Id) });
+        rows.Sort(delegate(Row a, Row b)
+        {
+            int first = a.Rank < 0 ? recent.Count + a.Number : a.Rank;
+            int second = b.Rank < 0 ? recent.Count + b.Number : b.Rank;
+            return first.CompareTo(second);
+        });
 
         TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12),
             ColumnCount = 4, RowCount = 4 };

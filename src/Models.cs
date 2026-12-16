@@ -32,6 +32,15 @@ internal sealed class Account
     public string Password { get; set; }
     public AccountDetails Details { get; set; }
 
+    public static bool Duplicate(List<Account> list, Account candidate)
+    {
+        return list.Exists(delegate(Account item)
+        {
+            return item.Id != candidate.Id && String.Equals(item.Username.Trim(), candidate.Username.Trim(),
+                StringComparison.OrdinalIgnoreCase);
+        });
+    }
+
     public bool HasSameContent(Account other)
     {
         return other != null && Id == other.Id && Name == other.Name && Username == other.Username
@@ -88,6 +97,7 @@ internal sealed class PointSetting
 [DataContract]
 internal sealed class ViewSelection
 {
+    [DataMember] public List<string> Recent;
     [DataMember] public string AccountId;
     [DataMember] public string Group;
     [DataMember] public bool FavoritesOnly;
