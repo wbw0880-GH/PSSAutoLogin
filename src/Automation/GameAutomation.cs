@@ -4,6 +4,8 @@ using System.Threading;
 
 internal sealed class LoginTiming
 {
+    public string Result = "请在游戏中确认结果。";
+    public bool Warning;
     public long ActivationMs { get; set; }
     public long NavigationMs { get; set; }
     public long InputMs { get; set; }
@@ -86,7 +88,57 @@ internal static class GameAutomation
         report("正在按回车登录…");
         input.SendKey(KeyEnter);
         timing.InputMs = timer.ElapsedMilliseconds - inputStart;
+        if (config.UseImageRecognition == true)
+        {
+            report("操作已发送，正在观察游戏画面。Esc 可结束观察。");
+            WatchResult(window, input, config, timing);
+        }
         return timing;
+    }
+
+    internal static string Classify(string signal)
+    {
+        switch (signal)
+        {
+            case "invalid": return "检测到账号或密码错误提示。";
+            case "network": return "检测到网络错误提示，请检查网络或加速器。";
+            case "success": return "检测到登录成功提示，请核对游戏内账号。";
+            case "main": return "已检测到主界面，请核对游戏内账号。";
+            default: return "结果未确认，请查看游戏画面。";
+        }
+    }
+
+    private static void WatchResult(IntPtr window, IInputDriver input, ConfigData config, LoginTiming timing)
+    {
+        timing.Result = Classify(null);
+        timing.Warning = true;
+        Stopwatch watch = Stopwatch.StartNew();
+        string last = null;
+        bool transitioned = false;
+        try
+        {
+            using (GameVision vision = new GameVision())
+            {
+                while (watch.ElapsedMilliseconds < config.StepTimeoutMs)
+                {
+                    Thread.Sleep(160);
+                    input.CheckReady();
+                    string current = vision.ReadResult(window, config.MatchThreshold, input.CheckReady);
+                    input.CheckReady();
+                    if (current == "other") transitioned = true;
+                    if (current == last && current != "unknown" && current != "other" &&
+                        (current != "main" || transitioned))
+                    {
+                        timing.Result = Classify(current);
+                        timing.Warning = current == "invalid" || current == "network";
+                        return;
+                    }
+                    last = current;
+                }
+            }
+        }
+        catch (OperationCanceledException) { timing.Result = "已结束观察，请在游戏中确认结果。"; }
+        catch (Exception) { timing.Result = "无法继续观察，请在游戏中确认结果。"; }
     }
 
     internal static void EnterFields(IntPtr window, IInputDriver input, Account account, PointSetting accountPoint,

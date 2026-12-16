@@ -23,6 +23,9 @@ internal sealed class StartMatch
 
 internal sealed class GameVision : IDisposable
 {
+    internal static readonly string LocalTemplates = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PSSAutoLogin", "templates");
+    internal static readonly string[] ResultNames = { "invalid", "network", "success" };
     private readonly Dictionary<string, Mat> templates = new Dictionary<string, Mat>(StringComparer.OrdinalIgnoreCase);
     private readonly string templateDirectory;
     private bool disposed;
@@ -121,6 +124,37 @@ internal sealed class GameVision : IDisposable
         }
     }
 
+    internal string ReadResult(IntPtr window, double threshold, Action ready)
+    {
+        Rectangle client = GetClientBounds(window);
+        Rectangle area = new Rectangle(0, 0, client.Width, client.Height);
+        string detected = null;
+        using (Bitmap bitmap = CaptureBitmap(client))
+        using (Mat frame = new Mat())
+        {
+            ConvertToGray(bitmap, frame);
+            foreach (string name in ResultNames)
+            {
+                if (!File.Exists(Path.Combine(LocalTemplates, name + ".png"))) continue;
+                if (!FindMatch(frame, GetTemplate(name), Math.Max(.94, threshold), area, client, ready).Found) continue;
+                if (detected != null) return "unknown";
+                detected = name;
+            }
+            if (detected != null) return detected;
+            if (!LocalMatch(frame, "hammer", client, ready)) return "other";
+            if (LocalMatch(frame, "login_as", client, ready) || LocalMatch(frame, "account", client, ready))
+                return "other";
+            return "main";
+        }
+    }
+
+    private bool LocalMatch(Mat frame, string name, Rectangle client, Action ready)
+    {
+        Rectangle area = SearchArea(name, client.Width, client.Height);
+        using (Mat crop = new Mat(frame, new Rect(area.X, area.Y, area.Width, area.Height)))
+            return FindMatch(crop, GetTemplate(name), name == "hammer" ? .95 : .82, area, client, ready).Found;
+    }
+
     public string SaveMaskedScreenshot(IntPtr window)
     {
         try
@@ -195,10 +229,22 @@ internal sealed class GameVision : IDisposable
     {
         Mat template;
         if (templates.TryGetValue(templateName, out template)) return template;
-        string path = Path.Combine(templateDirectory, templateName + ".png");
+        string path = Path.Combine(Array.IndexOf(ResultNames, templateName) >= 0 ? LocalTemplates : templateDirectory,
+            templateName + ".png");
         if (!File.Exists(path)) throw new FileNotFoundException("缺少识别模板：" + templateName + ".png", path);
         template = Cv2.ImRead(path, ImreadModes.Color);
         if (template.Empty()) throw new InvalidOperationException("无法读取识别模板：" + templateName + ".png");
+        using (Mat gray = new Mat())
+        {
+            Cv2.CvtColor(template, gray, ColorConversionCodes.BGR2GRAY);
+            Scalar mean, deviation;
+            Cv2.MeanStdDev(gray, out mean, out deviation);
+            if (deviation.Val0 < 6 || template.Width < 16 || template.Height < 10)
+            {
+                template.Dispose();
+                throw new InvalidDataException("模板过小或缺少可识别的细节。");
+            }
+        }
         templates.Add(templateName, template);
         return template;
     }

@@ -643,8 +643,10 @@ internal sealed partial class MainForm : Form
                 BeginInvoke((Action)(delegate
                 {
                     SetBusy(false);
-                    SetStatus(String.Format("登录操作已发送，用时 {0:F2} 秒。请在 PSS 中确认登录结果。",
-                        timing.TotalMs / 1000.0), Color.DarkGreen);
+                    SetStatus(String.Format("登录操作已发送，用时 {0:F2} 秒。{1}",
+                        timing.TotalMs / 1000.0, timing.Result), timing.Warning ? Color.DarkOrange : Color.DarkGreen);
+                    if (quick && timing.Warning && tray.Visible)
+                        tray.ShowBalloonTip(3000, "PSS 自动登录", timing.Result, ToolTipIcon.Warning);
                     footer.Text = String.Format("窗口激活 {0} ms  ·  界面定位 {1} ms  ·  输入与提交 {2} ms",
                         timing.ActivationMs, timing.NavigationMs, timing.InputMs);
                 }));
