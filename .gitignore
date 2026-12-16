@@ -18,3 +18,5 @@ settings.json
 settings.json.*.tmp
 settings.json.tmp
 logs/login-*.png
+*.pssx
+*.pssx.*.tmp
