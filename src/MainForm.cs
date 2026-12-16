@@ -716,6 +716,7 @@ internal sealed partial class MainForm : Form
         shortcut.Enabled = !value;
         autoLaunch.Enabled = !value;
         startGame.Enabled = !value;
+        update.Enabled = !value && !checking;
         bool canEdit = !value && !accountsReadOnly;
         quickButton.Enabled = canEdit;
         exportButton.Enabled = canEdit;

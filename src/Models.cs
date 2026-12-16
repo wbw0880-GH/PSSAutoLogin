@@ -108,6 +108,7 @@ internal sealed class ViewSelection
 internal sealed class ConfigData
 {
     [DataMember] public bool AutoLaunch { get; set; }
+    [DataMember] public bool AutoCheck { get; set; }
     [DataMember] public string SelectionCipher { get; set; }
     [DataMember] public string SwitchShortcut { get; set; }
     [DataMember] public string WindowTitle { get; set; }
