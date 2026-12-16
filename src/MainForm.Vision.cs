@@ -50,7 +50,7 @@ internal sealed partial class MainForm
     {
         if (busy || captureTimer.Enabled) return;
         showPasswordCheck.Checked = false;
-        using (Form dialog = new Form { Text = "识别工具", Font = Font, BackColor = Color.White,
+        using (Form dialog = new Form { Text = "识别工具", Icon = this.Icon, Font = Font, BackColor = Color.White,
             ClientSize = new Size(500, 268), StartPosition = FormStartPosition.CenterParent,
             FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false })
         {

@@ -17,6 +17,8 @@ internal sealed partial class MainForm : Form
     private readonly List<string> recent = new List<string>();
     private bool accountsReadOnly;
     private readonly Button backupButton = new Button();
+    private readonly Icon appIcon = new Icon(typeof(MainForm), "PSSAutoLogin.ico");
+    private readonly Icon trayIcon;
     private readonly NotifyIcon tray = new NotifyIcon();
     private readonly ContextMenuStrip trayMenu = new ContextMenuStrip();
     private bool picking;
@@ -46,6 +48,8 @@ internal sealed partial class MainForm : Form
 
     public MainForm()
     {
+        Icon = appIcon;
+        trayIcon = new Icon(appIcon, SystemInformation.SmallIconSize);
         Text = "PSS 自动登录器 v" + Application.ProductVersion;
         Font = new Font("Microsoft YaHei UI", 9F);
         BackColor = Color.FromArgb(245, 247, 250);
@@ -78,7 +82,7 @@ internal sealed partial class MainForm : Form
 
     private void InitializeTray()
     {
-        tray.Icon = SystemIcons.Application;
+        tray.Icon = trayIcon;
         tray.Text = "PSS 自动登录器";
         trayMenu.Items.Add("快速切换账号", null, delegate { OpenQuickSwitch(); });
         trayMenu.Items.Add("打开登录器", null, delegate { ShowLauncher(); });
@@ -139,6 +143,11 @@ internal sealed partial class MainForm : Form
             captureTimer.Dispose();
         }
         base.Dispose(disposing);
+        if (disposing)
+        {
+            trayIcon.Dispose();
+            appIcon.Dispose();
+        }
     }
 
     private void BuildInterface()
@@ -588,7 +597,7 @@ internal sealed partial class MainForm : Form
         try
         {
             string selected = editingAccount == null ? null : editingAccount.Id;
-            using (QuickSwitchForm picker = new QuickSwitchForm(accounts, selected, startPage, recent))
+            using (QuickSwitchForm picker = new QuickSwitchForm(accounts, selected, startPage, recent) { Icon = this.Icon })
             {
                 if (picker.ShowDialog(this) != DialogResult.OK || picker.SelectedId == null) return;
                 string id = picker.SelectedId;

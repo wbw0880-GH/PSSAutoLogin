@@ -41,7 +41,7 @@ internal sealed partial class MainForm
         }
         else foreach (Account item in accountList.Items) options.Add(item);
         if (options.Count == 0) { SetStatus("当前筛选下没有账号。", Color.DimGray); return; }
-        using (Form dialog = new Form { Text = restore ? "选择性恢复" : "批量管理", Font = Font, BackColor = Color.White,
+        using (Form dialog = new Form { Text = restore ? "选择性恢复" : "批量管理", Icon = this.Icon, Font = Font, BackColor = Color.White,
             StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog,
             MaximizeBox = false, MinimizeBox = false, ClientSize = new Size(468, 403) })
         {

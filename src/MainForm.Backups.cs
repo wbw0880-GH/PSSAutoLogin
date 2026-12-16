@@ -43,7 +43,7 @@ internal sealed partial class MainForm
     {
         Form dialog = new Form
         {
-            Text = "备份与恢复", Font = Font, BackColor = Color.White,
+            Text = "备份与恢复", Icon = this.Icon, Font = Font, BackColor = Color.White,
             ClientSize = new Size(520, 330), StartPosition = FormStartPosition.CenterParent,
             FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false,
             ShowInTaskbar = false

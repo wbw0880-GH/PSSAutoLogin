@@ -56,7 +56,7 @@ internal sealed partial class MainForm
 
     private string AskPhrase(bool export)
     {
-        using (Form dialog = new Form { Text = export ? "设置迁移口令" : "输入迁移口令", Font = Font,
+        using (Form dialog = new Form { Text = export ? "设置迁移口令" : "输入迁移口令", Icon = this.Icon, Font = Font,
             ClientSize = new Size(448, 240), StartPosition = FormStartPosition.CenterParent,
             FormBorderStyle = FormBorderStyle.FixedDialog, BackColor = Color.White, MaximizeBox = false, MinimizeBox = false })
         {
