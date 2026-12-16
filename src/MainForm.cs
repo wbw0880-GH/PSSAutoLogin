@@ -604,7 +604,7 @@ internal sealed partial class MainForm : Form
         finally { picking = false; }
     }
 
-    private void StartLogin(bool quick = false)
+    private void StartLogin(bool quick = false, IntPtr launchedWindow = default(IntPtr))
     {
         if (busy || captureTimer.Enabled || accountsReadOnly) return;
         footer.Text = ShortcutHelp;
@@ -626,8 +626,14 @@ internal sealed partial class MainForm : Form
             return;
         }
         IntPtr window = GameAutomation.FindGameWindow(titleText.Text.Trim());
+        if (launchedWindow != IntPtr.Zero && (launchedWindow != window || NativeMethods.GetForegroundWindow() != window))
+        {
+            SetStatus("游戏窗口发生变化，已取消登录。", Color.DarkOrange);
+            return;
+        }
         if (window == IntPtr.Zero)
         {
+            if (autoLaunch.Checked) { LaunchGame(true, quick); return; }
             SetStatus("未找到匹配的 PSS 主窗口，请检查游戏进程和窗口标题。", Color.DarkRed);
             return;
         }
@@ -708,6 +714,8 @@ internal sealed partial class MainForm : Form
         backupButton.Enabled = !value && !captureTimer.Enabled;
         toolsButton.Enabled = !value && !captureTimer.Enabled;
         shortcut.Enabled = !value;
+        autoLaunch.Enabled = !value;
+        startGame.Enabled = !value;
         bool canEdit = !value && !accountsReadOnly;
         quickButton.Enabled = canEdit;
         exportButton.Enabled = canEdit;

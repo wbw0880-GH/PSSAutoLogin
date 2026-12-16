@@ -29,6 +29,7 @@ internal sealed partial class MainForm
         }
         table.Controls.Add(heading, 0, 0);
         table.SetColumnSpan(heading, 2);
+        AddLaunchControls(table);
         table.Controls.Add(transfer, 0, 3);
         table.SetColumnSpan(transfer, 2);
         Label help = MakeLabel("使用独立口令导出全部账号、分组、收藏和备注。导入时只添加新账号，跳过重复项。迁移文件不包含登录设置和本地使用记录。");
