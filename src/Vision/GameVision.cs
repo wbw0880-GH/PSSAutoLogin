@@ -46,7 +46,7 @@ internal sealed class GameVision : IDisposable
         while (timer.ElapsedMilliseconds < timeoutMs)
         {
             checkStep();
-            Rectangle client = GetClientBounds(window);
+            Rectangle client = VisibleBounds(window);
             using (Bitmap bitmap = CaptureBitmap(client))
             using (Mat frame = new Mat())
             {
@@ -107,7 +107,7 @@ internal sealed class GameVision : IDisposable
 
     public VisionMatch FindMatch(IntPtr window, string templateName, double threshold, bool local = false)
     {
-        Rectangle client = GetClientBounds(window);
+        Rectangle client = VisibleBounds(window);
         Rectangle area = local ? SearchArea(templateName, client.Width, client.Height) : Rectangle.Empty;
         if (area.Width <= 0 || area.Height <= 0)
             area = new Rectangle(0, 0, client.Width, client.Height);
@@ -126,7 +126,7 @@ internal sealed class GameVision : IDisposable
 
     internal string ReadResult(IntPtr window, double threshold, Action ready)
     {
-        Rectangle client = GetClientBounds(window);
+        Rectangle client = VisibleBounds(window);
         Rectangle area = new Rectangle(0, 0, client.Width, client.Height);
         string detected = null;
         using (Bitmap bitmap = CaptureBitmap(client))
@@ -159,7 +159,7 @@ internal sealed class GameVision : IDisposable
     {
         try
         {
-            using (Bitmap bitmap = CaptureBitmap(GetClientBounds(window)))
+            using (Bitmap bitmap = CaptureBitmap(VisibleBounds(window)))
             {
                 using (Graphics graphics = Graphics.FromImage(bitmap))
                 {
@@ -264,6 +264,19 @@ internal sealed class GameVision : IDisposable
         {
             bitmap.UnlockBits(data);
         }
+    }
+
+    internal static Rectangle VisibleBounds(IntPtr window)
+    {
+        Rectangle client = GetClientBounds(window);
+        if (NativeMethods.GetForegroundWindow() != window || NativeMethods.IsIconic(window))
+            throw new InvalidOperationException("游戏窗口不在前台。");
+        // Sample across the client, then verify the exact click location separately.
+        foreach (int x in new[] { 5, 25, 50, 75, 95 })
+            foreach (int y in new[] { 5, 25, 50, 75, 95 })
+                NativeMethods.RequireVisiblePoint(window, client.Left + client.Width * x / 100,
+                    client.Top + client.Height * y / 100);
+        return client;
     }
 
     internal static Rectangle GetClientBounds(IntPtr window)

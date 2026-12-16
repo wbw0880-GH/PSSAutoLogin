@@ -114,6 +114,19 @@ internal static class NativeMethods
     internal static extern bool IsWindowEnabled(IntPtr window);
 
     [DllImport("user32.dll")]
+    internal static extern IntPtr WindowFromPoint(POINT point);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr GetAncestor(IntPtr window, uint flags);
+
+    internal static void RequireVisiblePoint(IntPtr window, int x, int y)
+    {
+        IntPtr hit = WindowFromPoint(new POINT { X = x, Y = y });
+        if (hit != window && GetAncestor(hit, 2) != window)
+            throw new InvalidOperationException("游戏区域被遮挡或超出屏幕，请移开遮挡窗口后重试。");
+    }
+
+    [DllImport("user32.dll")]
     internal static extern IntPtr GetLastActivePopup(IntPtr window);
 
     [DllImport("user32.dll", SetLastError = true)]

@@ -18,6 +18,8 @@ internal sealed class Win32InputDriver : IInputDriver
     private readonly IntPtr window;
     private readonly uint processId;
     private readonly int characterIntervalMs;
+    private NativeMethods.POINT focusPoint;
+    private bool typing;
 
     public Win32InputDriver(IntPtr window, bool useSlowTyping)
     {
@@ -60,6 +62,7 @@ internal sealed class Win32InputDriver : IInputDriver
     {
         CheckCancelled();
         if (!IsReady()) throw new InvalidOperationException("游戏窗口已离开前台，已停止操作。");
+        if (typing) NativeMethods.RequireVisiblePoint(window, focusPoint.X, focusPoint.Y);
     }
 
     public void ClickPoint(PointSetting point, bool waitAfterClick)
@@ -76,9 +79,15 @@ internal sealed class Win32InputDriver : IInputDriver
             Y = client.Top + (int)Math.Round(point.Y * height)
         };
         if (!NativeMethods.ClientToScreen(window, ref target)) throw new InvalidOperationException("坐标转换失败。");
+        NativeMethods.RequireVisiblePoint(window, target.X, target.Y);
         if (!NativeMethods.SetCursorPos(target.X, target.Y)) throw new InvalidOperationException("无法移动鼠标。");
         Thread.Sleep(100);
         CheckReady();
+        NativeMethods.POINT cursor;
+        if (!NativeMethods.GetCursorPos(out cursor) || cursor.X != target.X || cursor.Y != target.Y)
+            throw new InvalidOperationException("鼠标位置已变化，已取消点击。");
+        NativeMethods.RequireVisiblePoint(window, target.X, target.Y);
+        focusPoint = target;
         NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
         Thread.Sleep(70);
         NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
@@ -99,6 +108,7 @@ internal sealed class Win32InputDriver : IInputDriver
 
     public void SendText(string text)
     {
+        typing = true;
         for (int i = 0; i < text.Length; i++)
         {
             CheckReady();

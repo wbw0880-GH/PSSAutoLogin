@@ -38,6 +38,7 @@ internal static class FieldFocus
         while (watch.ElapsedMilliseconds < 1450)
         {
             ready();
+            NativeMethods.RequireVisiblePoint(window, x, y);
             if (GameVision.GetClientBounds(window) != client)
                 throw new InvalidOperationException("输入期间窗口发生移动或缩放。");
             using (Bitmap strip = GameVision.CaptureBitmap(area))
