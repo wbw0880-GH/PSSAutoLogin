@@ -246,7 +246,7 @@ internal static partial class Storage
         finally { Array.Clear(clear, 0, clear.Length); }
     }
 
-    private static void WriteAtomic(string path, byte[] data, bool replace, string backup = null)
+    internal static void WriteAtomic(string path, byte[] data, bool replace, string backup = null)
     {
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try

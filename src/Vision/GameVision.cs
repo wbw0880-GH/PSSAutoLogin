@@ -229,11 +229,22 @@ internal sealed class GameVision : IDisposable
     {
         Mat template;
         if (templates.TryGetValue(templateName, out template)) return template;
-        string path = Path.Combine(Array.IndexOf(ResultNames, templateName) >= 0 ? LocalTemplates : templateDirectory,
-            templateName + ".png");
+        string path = Path.Combine(LocalTemplates, templateName + ".png");
+        if (!File.Exists(path) && Array.IndexOf(ResultNames, templateName) < 0)
+            path = Path.Combine(templateDirectory, templateName + ".png");
         if (!File.Exists(path)) throw new FileNotFoundException("缺少识别模板：" + templateName + ".png", path);
         template = Cv2.ImRead(path, ImreadModes.Color);
         if (template.Empty()) throw new InvalidOperationException("无法读取识别模板：" + templateName + ".png");
+        try { ValidateTemplate(template); }
+        catch { template.Dispose(); throw; }
+        templates.Add(templateName, template);
+        return template;
+    }
+
+    internal static void ValidateTemplate(Mat template)
+    {
+        if (template.Empty() || template.Width > 960 || template.Height > 400)
+            throw new InvalidDataException("请先裁剪目标，尺寸不超过 960 × 400。");
         using (Mat gray = new Mat())
         {
             Cv2.CvtColor(template, gray, ColorConversionCodes.BGR2GRAY);
@@ -241,12 +252,9 @@ internal sealed class GameVision : IDisposable
             Cv2.MeanStdDev(gray, out mean, out deviation);
             if (deviation.Val0 < 6 || template.Width < 16 || template.Height < 10)
             {
-                template.Dispose();
                 throw new InvalidDataException("模板过小或缺少可识别的细节。");
             }
         }
-        templates.Add(templateName, template);
-        return template;
     }
 
     private static void ConvertToGray(Bitmap bitmap, Mat grayScreen)

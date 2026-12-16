@@ -153,8 +153,9 @@ internal sealed partial class MainForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
         Controls.Add(root);
 
-        TableLayoutPanel header = CreateTable(3, 1);
+        TableLayoutPanel header = CreateTable(4, 1);
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 70));
         Label heading = new Label
@@ -177,8 +178,14 @@ internal sealed partial class MainForm : Form
         backupButton.Size = new Size(108, 30);
         backupButton.Anchor = AnchorStyles.Right;
         StyleSecondaryButton(backupButton);
-        header.Controls.Add(backupButton, 1, 0);
-        header.Controls.Add(version, 2, 0);
+        toolsButton.Text = "识别工具";
+        toolsButton.Size = new Size(104, 30);
+        toolsButton.Anchor = AnchorStyles.Right;
+        StyleSecondaryButton(toolsButton);
+        toolsButton.Click += delegate { OpenVisionTools(); };
+        header.Controls.Add(toolsButton, 1, 0);
+        header.Controls.Add(backupButton, 2, 0);
+        header.Controls.Add(version, 3, 0);
         root.Controls.Add(header, 0, 0);
 
         tabs.Dock = DockStyle.Fill;
@@ -475,6 +482,7 @@ internal sealed partial class MainForm : Form
         activeCaptureButton.Text = "3 秒后捕获";
         foreach (Button button in captureButtons) button.Enabled = false;
         backupButton.Enabled = false;
+        toolsButton.Enabled = false;
         loginButton.Enabled = false;
         SetStatus("请将鼠标移到游戏内目标中心，保持不动。", Color.DarkBlue);
         captureTimer.Start();
@@ -504,6 +512,7 @@ internal sealed partial class MainForm : Form
             activeCaptureButton = null;
             foreach (Button button in captureButtons) button.Enabled = true;
             backupButton.Enabled = !busy;
+            toolsButton.Enabled = !busy;
             loginButton.Enabled = !accountsReadOnly;
         }
     }
@@ -678,6 +687,7 @@ internal sealed partial class MainForm : Form
     {
         busy = value;
         backupButton.Enabled = !value && !captureTimer.Enabled;
+        toolsButton.Enabled = !value && !captureTimer.Enabled;
         shortcut.Enabled = !value;
         bool canEdit = !value && !accountsReadOnly;
         accountTools.Enabled = canEdit;
